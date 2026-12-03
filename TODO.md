@@ -377,6 +377,12 @@ Local evidence is ignored by Git. See the
   Full suite with integration required: minerva 94 passed, 18 optional skips (no
   projectM); charon 102 passed, 9 optional skips.
 
+- [x] **Release status and push recipes fail under uutils coreutils** (p1) [bug]
+  Found while releasing 0.22.9: `just release-status` exits 1 with "comm: file 1 is not
+  in sorted order" because Ubuntu 26.04's uutils `comm` rejects en_US-sorted input;
+  `push-releases` uses the same comparison. **Done (v0.22.10):** both recipes set
+  `LC_ALL=C`.
+
 - [ ] **Import line-timed lyrics with manual timing correction** (p2) [feature]
   Preserve recording identity, lyric provenance, and user adjustments.
 - [ ] **Support Unicode text rendering** (p2) [feature]

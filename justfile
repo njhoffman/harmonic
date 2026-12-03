@@ -212,12 +212,15 @@ release summary="" trailer="": check-version
 release-status:
     #!/usr/bin/env bash
     set -euo pipefail
+    # comm needs the same collation as sort; uutils coreutils (Ubuntu 26.04) rejects
+    # en_US-sorted input, so compare tag lists bytewise.
+    export LC_ALL=C
     if ! git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
         echo "🟡 No upstream branch: nothing has been pushed."; exit 0
     fi
     ahead="$(git rev-list --count '@{u}..HEAD')"
     remote_tags="$(git ls-remote --tags origin 'v*' | sed -n 's#.*refs/tags/\(v[0-9.]*\)$#\1#p' | sort -u)"
-    unpushed="$(comm -23 <(git tag --list 'v*' | sort -u) <(printf '%s\n' "${remote_tags}"))"
+    unpushed="$(comm -23 <(git tag --list 'v*' | sort -u) <(printf '%s\n' "${remote_tags}") | sort -V)"
     echo "🔵 ${ahead} commit(s) ahead of $(git rev-parse --abbrev-ref '@{u}'); unpushed tags: ${unpushed:-none}" | tr '\n' ' '
     echo
 
@@ -226,6 +229,7 @@ release-status:
 push-releases:
     #!/usr/bin/env bash
     set -euo pipefail
+    export LC_ALL=C  # see release-status
     branch="$(git symbolic-ref --short HEAD)"
     git fetch --tags --quiet origin
     remote_tags="$(git ls-remote --tags origin 'v*' | sed -n 's#.*refs/tags/\(v[0-9.]*\)$#\1#p' | sort -u)"

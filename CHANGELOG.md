@@ -5,6 +5,14 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.22.10] - 2026-12-02
+
+### Fixed
+
+- `just release-status` (the last step of `just release`) and `just push-releases` no longer
+  fail on Ubuntu 26.04: its uutils `comm` rejected tag lists sorted for en_US, so both
+  recipes now compare tags in the C locale. Unpushed tags are listed in version order.
+
 ## [0.22.9] - 2026-12-02
 
 ### Fixed
@@ -899,7 +907,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.22.9...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.22.10...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -960,3 +968,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.22.6]: https://github.com/njhoffman/harmonic/tree/v0.22.6
 [0.22.7]: https://github.com/njhoffman/harmonic/tree/v0.22.7
 [0.22.9]: https://github.com/njhoffman/harmonic/tree/v0.22.9
+[0.22.10]: https://github.com/njhoffman/harmonic/tree/v0.22.10
