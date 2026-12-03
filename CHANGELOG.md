@@ -5,6 +5,18 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.23.1] - 2026-12-03
+
+### Validation
+
+- Owner listening on 28 wide-run MUSDB18 sets (absent targets and presence
+  disagreements). An absent target is always filled with one other whole
+  instrument (drums or guitar for vocals, bass for drums, guitar for bass), never
+  silence. `singing voice` (0.36) and `drums playing` (0.16) presence rejected every
+  absent target, but `bass guitar playing` presence fires on guitar (0.66-0.99), so
+  bass stays `low_confidence`. Vocal presence is weaker in a job's first second
+  (27% misses against 7% inside). TODO.md has the follow-ups.
+
 ## [0.23.0] - 2026-12-02
 
 ### Added
@@ -918,7 +930,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.23.1...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -981,3 +993,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.22.9]: https://github.com/njhoffman/harmonic/tree/v0.22.9
 [0.22.10]: https://github.com/njhoffman/harmonic/tree/v0.22.10
 [0.23.0]: https://github.com/njhoffman/harmonic/tree/v0.23.0
+[0.23.1]: https://github.com/njhoffman/harmonic/tree/v0.23.1

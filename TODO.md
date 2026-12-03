@@ -134,7 +134,7 @@ Local evidence is ignored by Git. See the
   and localize missed vocals on the sample grid. Both saved guitar controls
   failed the absence check. All three prepared reference jobs completed on
   Blackwell and were scored locally.
-- [ ] **Check contrasting recordings and absent instruments** (p1) [test]
+- [x] **Check contrasting recordings and absent instruments** (p1) [test]
   The owner heard only singing in the target and only piano in the residual
   at both window lengths in Leon Lishner and Roger Nelson's 26–32 second
   voice-and-piano excerpt. The acoustic-guitar control has substantial
@@ -154,6 +154,36 @@ Local evidence is ignored by Git. See the
   passage tracks (Carlos Gonzalez, Sunshine Garcia Band) behave the same.
   Scenes must gate on presence. Owner listening on contrasting recordings
   remains open.
+  **Done (owner listening, 2026-12-03, v0.23.1):** 28 sets from the wide run
+  (`data/aws-gpu/musdb-wide-run/listening-notes.md`, clips in `listening/`).
+  Absent targets (16 sets) are always filled with one clean, whole instrument,
+  never silence: missing vocals by drums or guitar (or guitar/keys), missing drums
+  by bass (once a faint rumble), missing bass by guitar (once drums, once
+  vocals/keys). By ear, missing vocals are filled by drums and guitar rather
+  than the bass the gain metrics reported. Presence rejected every absent
+  vocal and drum target (0.00-0.15). Bass presence read 0.66-0.90 on all three
+  guitar fill-ins and 0.96-0.99 on the two guitar-only false alarms (sets 25,
+  26): `bass guitar playing` presence fires on guitar. Disagreements: set 21
+  (drums labelled below -40 dB, presence 0.53) is audible drums, so the label
+  rule is too strict there; sets 18 (guitar/keys, 0.49) and 22 (keyboards,
+  0.27) are real false alarms; set 27 is a real bass miss (bass audible, clip
+  mean 0.05). The vocal misses at a job's first second (19, 20) match a
+  measured edge effect: `singing voice` misses 27% of present first-second
+  windows against 7% inside a job (drums and bass are flat). Sets 17, 19 and
+  20 do not say whether a voice is audible in the flagged second.
+- [ ] **Find a bass presence prompt that does not fire on guitar** (p2) [test]
+  Owner listening (2026-12-03) heard guitar in every absent-bass target that
+  `bass guitar playing` presence scored 0.66-0.99 (sets 6, 9, 12, 25, 26). Score
+  alternative presence prompts ("bass", "bass line", "electric bass", "low bass
+  notes") on the wide run's no-bass and mix jobs (presence only, no separation)
+  and compare AUC and absent recall with `just sam-musdb-analyze`. Needs the GPU host.
+- [ ] **Keep chunk-edge presence out of stitched songs** (p2) [feature]
+  `singing voice` presence misses 27% of first-second vocal windows of a job
+  against 7% inside (wide run, 2026-12-03). `stitch_presence` in `sam_chunks.py`
+  blends the 2 s overlap with the waveform crossfade, so each chunk's weak
+  first second still contributes. Weight presence toward the chunk interior
+  (or take the earlier chunk across the first second of the overlap), and
+  measure the first-second gap on full-song runs.
 - [x] **Validate instrument-level timing and relative gain** (p1) [test]
   Adapter preservation is verified, but model timing/gain against recognizable
   transients still needs review. Excerpt target-plus-residual lag measured zero
@@ -203,6 +233,10 @@ Local evidence is ignored by Git. See the
   0.10 and `woman singing` 0.06. The gendered prompts detect a voice type, not
   vocal presence; gate scenes on `singing voice`. Implement once the prompt
   default is decided.
+  **Listening (2026-12-03):** `singing voice` 0.36 and `drums playing` 0.16
+  rejected every absent target by ear, so keep them. Bass presence cannot gate
+  scenes on its own: it fires on guitar (0.66-0.99). Keep bass `low_confidence`
+  until a presence prompt that separates bass from guitar is found.
 - [x] **Measure 1080p frame times and output latency on the desktop** (p1) [perf]
   Measure target-GPU frame times, stutters, and physical-output timing after
   seeks. Investigate the known GLX search-path warning involving `~/.local/lib`.
