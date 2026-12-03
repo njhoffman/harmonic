@@ -352,7 +352,16 @@ Local evidence is ignored by Git. See the
 
 ## Local experience and integration (P2)
 
-- [ ] **Native build and tests fail on charon after the 26.04 upgrade** (p2) [bug]
+- [x] **Version 0.22.8 was bumped in only two of four files** (p1) [bug]
+  Commit 07c47b0 (already pushed with tag v0.22.8) set `pyproject.toml` and `uv.lock`
+  to 0.22.8 but left `CMakeLists.txt` and `src/harmonic_analysis/__init__.py` at 0.22.7,
+  so `just check-version` fails and the next `just release` stops at its first step;
+  the player also reports 0.22.7. Fix in the next patch release: let `just bump patch`
+  sync all four files to 0.22.9 (verify `scripts/version.py` reads pyproject as the
+  source), and do not move the published v0.22.8 tag.
+  **Done (v0.22.9):** the two files were set back to 0.22.8 so `check_versions` passes,
+  then `just bump patch` moved all four to 0.22.9; v0.22.8 is untouched.
+- [x] **Native build and tests fail on charon after the 26.04 upgrade** (p2) [bug]
   Found 2026-11-27 while routing `just test` through test-progress (0.22.8). `just build` stops in
   SDL3's Wayland backend: `libdecor.h: No such file or directory` (the libdecor dev package is
   missing). The binaries already in `build/` link against `libavformat.so.61`, which the release
@@ -360,6 +369,13 @@ Local evidence is ignored by Git. See the
   projectm checks, `test_catalog` import) fail with "error while loading shared libraries". Fix:
   install libdecor's dev headers (or turn off SDL's libdecor support), rebuild against the
   current FFmpeg, rerun `just test`.
+  **Done (v0.22.9):** CMake now builds SDL without libdecor when its dev files are
+  missing. Both hosts needed a fresh `build/`; minerva also needed its venv recreated
+  (it pointed at the removed Python 3.12). On charon, 40 stale library copies in
+  `~/.local/lib` (2026-03-06: libGL*, libglib, libglycin, ...) shadowed the system ones
+  through the projectM rpath and broke linking; they are in `~/.local/lib/stale-2026-03-06/`.
+  Full suite with integration required: minerva 94 passed, 18 optional skips (no
+  projectM); charon 102 passed, 9 optional skips.
 
 - [ ] **Import line-timed lyrics with manual timing correction** (p2) [feature]
   Preserve recording identity, lyric provenance, and user adjustments.

@@ -130,7 +130,12 @@ cmake --build build --parallel 4
 
 CMake uses an installed SDL3 3.2+ when available. Otherwise it downloads the pinned
 SDL 3.4.18 release into `build/_deps`; it does not install system packages. The first
-configure therefore needs network access. If Arrow C++ is not installed, CMake uses
+configure therefore needs network access. When the Wayland development files are
+installed but libdecor's are not, SDL is built without Wayland client-side window
+decorations (CMake prints a notice); install `libdecor-0-dev` and reconfigure to get
+them back. After an OS upgrade that replaces FFmpeg or Python, remove `build/` and
+run `uv sync --cache-dir .cache/uv` before building: the old cache and venv point at
+libraries that no longer exist. If Arrow C++ is not installed, CMake uses
 the C++ headers and library included in the project's PyArrow wheel. Keep `.venv`
 in place while using that development build. Dependency versions are recorded in
 `uv.lock`.

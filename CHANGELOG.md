@@ -5,6 +5,18 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.22.9] - 2026-12-02
+
+### Fixed
+
+- The native build configures again on Ubuntu 26.04 hosts with the Wayland development
+  files but without `libdecor-0-dev`: SDL is then built without Wayland client-side
+  decorations instead of stopping. Installing libdecor and reconfiguring turns them back on.
+- `CMakeLists.txt` and the Python package report the same version as `pyproject.toml`
+  again (0.22.8 changed only `pyproject.toml` and `uv.lock`, so the player and
+  `harmonic_analysis.__version__` still said 0.22.7 and `just check-version` failed).
+- README: building after an OS upgrade (remove `build/`, re-run `uv sync`).
+
 ## [0.22.8] - 2026-11-27
 
 ### Changed
@@ -887,7 +899,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.22.7...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.22.9...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -947,3 +959,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.22.5]: https://github.com/njhoffman/harmonic/tree/v0.22.5
 [0.22.6]: https://github.com/njhoffman/harmonic/tree/v0.22.6
 [0.22.7]: https://github.com/njhoffman/harmonic/tree/v0.22.7
+[0.22.9]: https://github.com/njhoffman/harmonic/tree/v0.22.9

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(harmonic VERSION 0.22.7 LANGUAGES C CXX)
+project(harmonic VERSION 0.22.9 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,6 +17,19 @@ if(NOT SDL3_FOUND)
     set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
     set(SDL_SHARED OFF CACHE BOOL "" FORCE)
     set(SDL_STATIC ON CACHE BOOL "" FORCE)
+    # SDL stops configuring when Wayland is present but libdecor's development
+    # files are not. Without them, build without client-side Wayland decorations
+    # (X11 and Wayland compositors with server-side decorations are unaffected);
+    # turn them back on once libdecor-0-dev is installed.
+    pkg_check_modules(HARMONIC_LIBDECOR QUIET libdecor-0)
+    if(NOT HARMONIC_LIBDECOR_FOUND)
+        message(STATUS "libdecor-0 not found: building SDL without Wayland client-side decorations")
+        set(SDL_WAYLAND_LIBDECOR OFF CACHE BOOL "" FORCE)
+        set(HARMONIC_LIBDECOR_DISABLED ON CACHE INTERNAL "")
+    elseif(HARMONIC_LIBDECOR_DISABLED)
+        set(SDL_WAYLAND_LIBDECOR ON CACHE BOOL "" FORCE)
+        set(HARMONIC_LIBDECOR_DISABLED OFF CACHE INTERNAL "")
+    endif()
     FetchContent_Declare(SDL3
         GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
         GIT_TAG release-3.4.18
