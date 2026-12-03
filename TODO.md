@@ -435,11 +435,14 @@ Local evidence is ignored by Git. See the
 - [x] **Honor `HARMONIC_PLAYER` in the chunk tests** (p3) [test]
   `tests/test_sam_chunks.py:28` hard-codes `build/harmonic-player`, while the
   other test files accept the override.
-- [ ] **Make the presence-threshold evaluation a project command** (p3) [feature]
+- [x] **Make the presence-threshold evaluation a project command** (p3) [feature]
   `data/aws-gpu/musdb-wide-run/analyze.py` (presence AUC, threshold sweep,
   prompt-by-register, and context summaries over a scored MUSDB run) is a
   local evidence script. Move it into `sam_musdb` with tests and a recipe, as
   was done for scoring.
+  **Done (v0.23.0):** `sam_musdb.analyze` with `analyze-musdb` and
+  `just sam-musdb-analyze`. On the wide run it reproduces `analysis.json` exactly
+  (archive sha256 unchanged); presence records are validated against provenance and checksums.
 - [ ] **Shorten the MUSDB scoring tests** (p3) [test]
   `tests/test_sam_musdb.py` takes about 75-90 s of the 134 s suite: scoring a
   fixed 20 s case costs about 3.5 s (window lstsq and 2M-point FFTs). Allow a

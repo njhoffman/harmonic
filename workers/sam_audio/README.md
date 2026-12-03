@@ -638,6 +638,8 @@ just sam-musdb-prepare data/references/musdb18/musdb18.zip data/musdb/run \
 # Run each data/musdb/run/jobs/* job through the worker into data/musdb/results/<job>/
 just sam-musdb-score data/musdb/run data/musdb/results data/musdb/scores
 just sam-musdb-context data/musdb/run data/musdb/results data/musdb/context.json
+just sam-musdb-analyze data/musdb/run data/musdb/results data/musdb/scores data/musdb/analysis.json \
+  --context data/musdb/context.json --selection data/musdb/selection.json
 ```
 
 `prepare-musdb` decodes each named `*.stem.mp4` member and picks the core and
@@ -646,7 +648,14 @@ instrumental windows. It writes full-length references, the cases above, and a
 member, its sha256, the stream index, and each stem's decoded-PCM sha256.
 `score-musdb` writes `harmonic.musdb-benchmark.v1` scores per job plus
 `summary.json`. A present target that comes back silent is scored as a dropout
-(lag 0, null correlations) instead of failing. Every output must be new.
+(lag 0, null correlations) instead of failing. `analyze-musdb` (since v0.23.0)
+needs results with presence. It writes `harmonic.musdb-wide-analysis.v1`:
+presence AUC and the best balanced-accuracy threshold per prompt over 1 s windows
+(by group and by track), absent-target fill-in and present gains from the scores,
+vocal-prompt gains on the 20 s mixes by group, and, with `--context`, the
+context-length medians. `--selection` takes a file whose `reasons` map track
+names to groups; without it every track is in `all`. Presence records are
+checked against their provenance and checksums. Every output must be new.
 
 From the re-downloaded zip (md5 verified), the commands reproduce the archived
 run exactly:
@@ -686,7 +695,8 @@ The groups were: the 5 lowest and 5 highest sung registers (median YIN pitch
 2 with instrumental sections, and 2 with quiet passages, one track per artist.
 Scores come from `just sam-musdb-score` and `just sam-musdb-context`.
 `analyze.py` there computes presence AUCs and thresholds on 2,500 1 s windows
-per prompt, using the ground truth of the earlier study.
+per prompt, using the ground truth of the earlier study; `just sam-musdb-analyze`
+(v0.23.0) reproduces its `analysis.json` exactly.
 
 | Prompt | Presence AUC | Best threshold (present/absent recall) | At 0.3 | Absent targets silent | Present gain median (p10) |
 | --- | --- | --- | --- | --- | --- |

@@ -105,6 +105,15 @@ def main() -> int:
     musdb_context.add_argument("run", type=Path)
     musdb_context.add_argument("results", type=Path)
     musdb_context.add_argument("--output", required=True, type=Path, help="New JSON file")
+    musdb_analyze = commands.add_parser(
+        "analyze-musdb", help="Presence thresholds, fill-in, vocal prompts, and context over a scored run")
+    musdb_analyze.add_argument("run", type=Path)
+    musdb_analyze.add_argument("results", type=Path, help="Directory of per-job result directories")
+    musdb_analyze.add_argument("scores", type=Path, help="score-musdb output directory")
+    musdb_analyze.add_argument("--context", type=Path, help="musdb-context output file")
+    musdb_analyze.add_argument("--selection", type=Path,
+                               help="Track selection whose 'reasons' assign each track to a group")
+    musdb_analyze.add_argument("--output", required=True, type=Path, help="New JSON file")
     arguments = parser.parse_args()
     try:
         if arguments.command in ("prepare", "prepare-song"):
@@ -154,6 +163,15 @@ def main() -> int:
                     print(f"{track[:22]:22} {target:15}",
                           "  ".join(f"{k} {v['expected_target_gain']:.3f}" for k, v in configs.items()))
             print(f"🟢 Saved context comparison: {arguments.output}")
+        elif arguments.command == "analyze-musdb":
+            from .sam_musdb import analysis_lines, analyze
+            if arguments.output.exists():
+                raise ValueError(f"Refusing to overwrite {arguments.output}")
+            analysis = analyze(arguments.run, arguments.results, arguments.scores,
+                               context=arguments.context, selection=arguments.selection)
+            write_json(arguments.output, analysis)
+            print("\n".join(analysis_lines(analysis)))
+            print(f"🟢 Saved MUSDB analysis: {arguments.output}")
         elif arguments.command == "inspect-song":
             from .sam_chunks import validate_plan
             plan = validate_plan(arguments.plan)

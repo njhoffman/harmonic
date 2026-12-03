@@ -103,6 +103,11 @@ sam-musdb-score run results output: sync
 sam-musdb-context run results output: sync
     {{ quote(python) }} -m harmonic_analysis.sam_cli musdb-context {{ quote(run) }} {{ quote(results) }} --output {{ quote(output) }}
 
+# Analyze a scored run: presence AUC and thresholds, fill-in, vocal prompts by group, context.
+# Options: --context <musdb-context file>, --selection <file whose "reasons" group the tracks>.
+sam-musdb-analyze run results scores output *options: sync
+    {{ quote(python) }} -m harmonic_analysis.sam_cli analyze-musdb "$1" "$2" "$3" --output "$4" "${@:5}"
+
 # Prepare a complete recording as <=30s chunks with sample-based overlap.
 sam-prepare-song audio=default_audio output="data/sam-jobs/billie-jean-song" chunk="10" overlap="2": sync
     {{ quote(python) }} -m harmonic_analysis.sam_cli prepare-song {{ quote(audio) }} --output {{ quote(output) }} --chunk-duration {{ quote(chunk) }} --overlap {{ quote(overlap) }}

@@ -15,7 +15,8 @@ import numpy as np
 from support import requires
 
 from harmonic_analysis import sam_musdb as musdb
-from harmonic_analysis.sam_jobs import SAMPLE_RATE, digest, load_job, new_directory, save_pair, write_json
+from harmonic_analysis.sam_jobs import (PRESENCE_FRAME_SAMPLES, PRESENCE_MODEL, PRESENCE_REVISION, SAMPLE_RATE,
+                                       digest, load_job, new_directory, presence_record, save_pair, write_json)
 
 SECONDS = 32  # the shortest track with a 20 s core and room for 30 s context
 
@@ -39,8 +40,15 @@ def build_run(root, stems=None, name="Test Artist - Song"):
     return root / "run", manifest
 
 
-def write_results(run, manifest, results, estimate_for):
-    """Result directories as the worker writes them; estimate_for(job, target, mono) -> target wave."""
+PRESENCE_PROVENANCE = {"id": PRESENCE_MODEL, "revision": PRESENCE_REVISION, "frame_samples": PRESENCE_FRAME_SAMPLES,
+                       "files_sha256": {"config.json": "1" * 64, "model.safetensors": "2" * 64}}
+
+
+def write_results(run, manifest, results, estimate_for, presence_for=None):
+    """Result directories as the worker writes them; estimate_for(job, target, mono) -> target wave.
+
+    presence_for(job, target, frames) -> per-frame probabilities adds presence to every pair.
+    """
     for job_name in manifest["jobs"]:
         job_path = run / "jobs" / job_name / "job.json"
         job, pcm = load_job(job_path)
@@ -52,10 +60,14 @@ def write_results(run, manifest, results, estimate_for):
             estimate = np.asarray(estimate_for(job_name, target, mono), "<f4")
             pair = save_pair(output, target, estimate, (mono - estimate).astype("<f4"), mono, padding_limit=0)
             pair["description"] = job["targets"][target]
+            if presence_for:
+                frames = -(-len(mono) // PRESENCE_FRAME_SAMPLES)
+                pair["presence"] = presence_record(presence_for(job_name, target, frames), len(mono))
             pairs[target] = pair
+        extra = {"presence_model": PRESENCE_PROVENANCE} if presence_for else {}
         write_json(output / "report.json", {**job, "kind": "harmonic.sam-audio-result.v1", "channels": 1,
                                             "job_sha256": digest(job_path), "codec_hop_samples": 1,
-                                            "pairs": pairs})
+                                            "pairs": pairs, **extra})
 
 
 class WindowTests(unittest.TestCase):
@@ -283,6 +295,154 @@ class ScoreTests(unittest.TestCase):
             summary = json.loads((scores / "summary.json").read_text())
             self.assertEqual(summary["jobs"]["test-artist-song-no-bass"],
                              self.summary["jobs"]["test-artist-song-no-bass"])
+
+
+def summary_row(gain=None, at_lag=None, ratio=0.5, absent_pass=None):
+    return {"expected_gain_in_target": gain, "target_over_input_rms": ratio, "lag_ms": 0.0,
+            "expected_gain_at_lag": at_lag, "absent_pass": absent_pass, "weak_windows": 0, "windows": 20}
+
+
+class AnalysisMetricTests(unittest.TestCase):
+    def test_auc_ranks_and_needs_both_classes(self):
+        self.assertEqual(musdb.auc([0.9, 0.8, 0.1, 0.2], [True, True, False, False]), 1.0)
+        self.assertEqual(musdb.auc([0.1, 0.2, 0.9, 0.8], [True, True, False, False]), 0.0)
+        self.assertAlmostEqual(musdb.auc([0.5, 0.9, 0.1, 0.7], [True, True, False, False]), 0.75)
+        self.assertIsNone(musdb.auc([0.5, 0.6], [True, True]))
+        self.assertIsNone(musdb.auc([], []))
+
+    def test_sweep_picks_the_best_balanced_threshold_and_reports_upstream(self):
+        sweep = musdb.threshold_sweep([0.9, 0.8, 0.05, 0.04], [True, True, False, False])
+        self.assertEqual(sweep["best"]["threshold"], 0.06)  # the first grid value above every absent score
+        self.assertEqual(sweep["best"]["balanced_accuracy"], 1.0)
+        self.assertEqual(sweep["upstream_0.3"]["threshold"], 0.3)
+        self.assertEqual(sweep["upstream_0.3"]["present_recall"], 1.0)
+        one_class = musdb.threshold_sweep([0.9, 0.1], [True, True])
+        self.assertIsNone(one_class["best"]["absent_recall"])
+        self.assertIsNone(one_class["best"]["balanced_accuracy"])
+
+    def test_separation_separates_absent_fill_in_from_present_gain(self):
+        jobs = {"a-mix": {t: summary_row(gain=0.8, at_lag=0.9) for t in musdb.EXPECTED},
+                "a-no-drums": {**{t: summary_row(gain=0.7) for t in musdb.EXPECTED},
+                               "drums": summary_row(ratio=0.6, absent_pass=False)},
+                "b-no-drums": {**{t: summary_row(gain=None) for t in musdb.EXPECTED},
+                               "drums": summary_row(ratio=0.02, absent_pass=True)}}
+        separation = musdb.separation_summary(jobs)
+        self.assertEqual(separation["drums"], {"absent_targets": 2, "absent_pass": 1, "absent_ratio_median": 0.31,
+                                               "present_targets": 1, "present_gain_median": 0.9,
+                                               "present_gain_p10": 0.9})
+        bass = separation["bass"]  # the gain at lag wins; then the in-target gain; a missing gain is skipped
+        self.assertEqual((bass["present_targets"], bass["absent_targets"]), (2, 0))
+        self.assertAlmostEqual(bass["present_gain_median"], 0.8)
+        self.assertIsNone(bass["absent_ratio_median"])
+
+    def test_context_summary_counts_the_best_length_per_track(self):
+        def configs(g10, g20, g30):
+            return {"10s": {"expected_target_gain": g10}, "20s": {"expected_target_gain": g20},
+                    "30s": {"expected_target_gain": g30}}
+        summary = musdb.context_summary({"a": {"drums": configs(0.9, 0.8, 0.7)},
+                                         "b": {"drums": configs(0.5, 0.6, 0.7)}})
+        self.assertEqual(summary["drums"]["best_count"], {"10s": 1, "30s": 1})
+        self.assertAlmostEqual(summary["drums"]["median_gain"]["20s"], 0.7)
+
+
+class AnalyzeTests(unittest.TestCase):
+    """Presence ground truth comes from the case stems and from stem level (vocals silent for 3 s)."""
+
+    QUIET = 3  # seconds of near-silent vocals at the track start: -60 dB, below the -40 dB rule
+
+    @classmethod
+    def setUpClass(cls):
+        cls.temporary = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.temporary.name)
+        stems = synthetic_stems()
+        stems["vocals"][:cls.QUIET * SAMPLE_RATE] *= 1e-3
+        cls.run_dir, cls.manifest = build_run(cls.root, stems)
+
+        def presence(job_name, target, frames):
+            meta = cls.manifest["jobs"][job_name]
+            family = musdb.EXPECTED[target]
+            seconds = (meta["start_sample"] + np.arange(frames) * PRESENCE_FRAME_SAMPLES) // SAMPLE_RATE
+            audible = (seconds >= cls.QUIET) | (family != "vocals")
+            return np.where(audible & (family in meta["stems"]), 0.9, 0.05)
+
+        cls.results = cls.root / "results"
+        write_results(cls.run_dir, cls.manifest, cls.results, lambda job, target, mono: mono * 0.5, presence)
+        cls.scores = cls.root / "scores"
+        cls.scores.mkdir()
+        jobs = {name: {t: summary_row(gain=0.8) if musdb.EXPECTED[t] in meta["stems"]
+                       else summary_row(ratio=0.5, absent_pass=False) for t in musdb.EXPECTED}
+                for name, meta in cls.manifest["jobs"].items()}
+        write_json(cls.scores / "summary.json", {"absent_limit": musdb.ABSENT_LIMIT, "jobs": jobs})
+        cls.selection = cls.root / "selection.json"
+        write_json(cls.selection, {"reasons": {"Test Artist - Song": "quiet passages"}})
+        cls.analysis = musdb.analyze(cls.run_dir, cls.results, cls.scores, selection=cls.selection)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temporary.cleanup()
+
+    def test_ground_truth_uses_case_stems_and_stem_level(self):
+        seconds = sum(meta["sample_count"] for meta in self.manifest["jobs"].values()) // SAMPLE_RATE
+        vocals = self.analysis["presence"]["vocals_singing"]
+        silent = sum(1 for meta in self.manifest["jobs"].values() if "vocals" in meta["stems"]
+                     for s in range(meta["start_sample"] // SAMPLE_RATE,
+                                    (meta["start_sample"] + meta["sample_count"]) // SAMPLE_RATE) if s < self.QUIET)
+        accompaniment = self.manifest["jobs"]["test-artist-song-accompaniment-only"]["sample_count"] // SAMPLE_RATE
+        self.assertGreater(silent, 0)
+        self.assertEqual(vocals["windows"], seconds)
+        self.assertEqual(vocals["present"], seconds - silent - accompaniment)
+        drums = self.analysis["presence"]["drums"]
+        absent = sum(meta["sample_count"] for meta in self.manifest["jobs"].values()
+                     if "drums" not in meta["stems"]) // SAMPLE_RATE
+        self.assertEqual(drums["present"], seconds - absent)
+
+    def test_separable_presence_gives_a_perfect_auc_and_threshold(self):
+        for target, entry in self.analysis["presence"].items():
+            self.assertEqual(entry["auc"], 1.0, target)
+            self.assertEqual(entry["best"]["threshold"], 0.06, target)
+            self.assertEqual(entry["best"]["balanced_accuracy"], 1.0, target)
+            self.assertEqual(list(entry["by_group"]), ["quiet passages"])
+            self.assertEqual(list(entry["by_track"]), ["test-artist-song"])
+
+    def test_separation_prompts_and_groups(self):
+        self.assertEqual(self.analysis["kind"], musdb.ANALYSIS_KIND)
+        self.assertNotIn("context", self.analysis)
+        drums = self.analysis["separation"]["drums"]
+        self.assertEqual((drums["absent_targets"], drums["absent_pass"]), (2, 0))  # vocal-only and no-drums
+        self.assertEqual(self.analysis["vocal_prompts_by_group"],
+                         {"quiet passages": {t: 0.8 for t in musdb.VOCAL_PROMPTS}})
+        ungrouped = musdb.analyze(self.run_dir, self.results, self.scores)
+        self.assertEqual(list(ungrouped["vocal_prompts_by_group"]), ["all"])
+        self.assertTrue(any("PRESENCE" in line for line in musdb.analysis_lines(self.analysis)))
+
+    def test_results_without_presence_or_unknown_scored_jobs_are_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            results = Path(directory) / "results"
+            write_results(self.run_dir, self.manifest, results, lambda job, target, mono: mono * 0.5)
+            with self.assertRaisesRegex(ValueError, "has no presence probabilities"):
+                musdb.analyze(self.run_dir, results, self.scores)
+            scores = Path(directory) / "scores"
+            scores.mkdir()
+            write_json(scores / "summary.json", {"jobs": {"other-track-mix": {}}})
+            with self.assertRaisesRegex(ValueError, "not in the run: other-track-mix"):
+                musdb.analyze(self.run_dir, self.results, scores)
+
+    def test_command_line_analyzes_with_context_and_refuses_overwrites(self):
+        cli = [sys.executable, "-m", "harmonic_analysis.sam_cli"]
+        context = self.root / "context.json"
+        write_json(context, {"test-artist-song": {t: {k: {"expected_target_gain": 0.8, "bleed": {}}
+                                                      for k in ("10s", "20s", "30s")} for t in musdb.EXPECTED}})
+        output = self.root / "analysis.json"
+        for expected in (0, 1):
+            result = subprocess.run([*cli, "analyze-musdb", self.run_dir, self.results, self.scores,
+                                     "--context", context, "--selection", self.selection, "--output", output],
+                                    capture_output=True, text=True, timeout=300)
+            self.assertEqual(result.returncode, expected, result.stderr)
+        self.assertIn("Refusing to overwrite", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        analysis = json.loads(output.read_text())
+        self.assertEqual(analysis["presence"], self.analysis["presence"])
+        self.assertEqual(analysis["context"]["drums"]["best_count"], {"10s": 1})
 
 
 if __name__ == "__main__":

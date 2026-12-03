@@ -1,4 +1,4 @@
-"""MUSDB18 multi-target SAM benchmark: prepare jobs, score results, compare context.
+"""MUSDB18 multi-target SAM benchmark: prepare jobs, score results, compare context, analyze.
 
 A run directory holds `manifest.json`, full-length decoded reference stems in
 `references/<track>/<stem>.npy`, and one job per case in `jobs/<track>-<case>/`.
@@ -8,7 +8,9 @@ mean (as `sam_benchmark` v2 does), aligns each target to its reference at the
 best lag within +/-100 ms, and stays on the original sample grid.
 
 This is the project form of the 2026-11-26 evidence scripts under
-`data/aws-gpu/musdb-run/`; it reproduces their scores exactly.
+`data/aws-gpu/musdb-run/`; it reproduces their scores exactly. `analyze` is the
+project form of `data/aws-gpu/musdb-wide-run/analyze.py` (presence AUC and
+thresholds, absent-target fill-in, vocal prompts by group, context lengths).
 """
 
 from __future__ import annotations
@@ -24,7 +26,8 @@ import zipfile
 import numpy as np
 
 from .sam_benchmark import _gains
-from .sam_jobs import SAMPLE_RATE, load_job, new_directory, read_wave, save_job, validate_result, write_json
+from .sam_jobs import (SAMPLE_RATE, digest, load_job, new_directory, presence_values, read_wave, save_job,
+                       validate_presence, validate_result, write_json)
 
 MANIFEST_KIND = "harmonic.musdb-run.v1"
 SCORE_KIND = "harmonic.musdb-benchmark.v1"
@@ -335,3 +338,207 @@ def compare_context(run: Path, results: Path) -> dict:
             rows[target] = configs
         comparison[track] = rows
     return comparison
+
+
+ANALYSIS_KIND = "harmonic.musdb-wide-analysis.v1"
+THRESHOLD_GRID = np.round(np.arange(0.02, 0.96, 0.02), 2)
+UPSTREAM_THRESHOLD = 0.3
+VOCAL_PROMPTS = ("vocals_man", "vocals_woman", "vocals_singing")
+
+
+def auc(scores, labels) -> float | None:
+    """Area under the ROC curve (Mann-Whitney); None when one class is missing."""
+    s, y = np.asarray(scores, float), np.asarray(labels, bool)
+    if not y.any() or y.all():
+        return None
+    ranks = np.argsort(np.argsort(np.r_[s[y], s[~y]])) + 1.0
+    p, n = y.sum(), (~y).sum()
+    return float((ranks[:p].sum() - p * (p + 1) / 2) / (p * n))
+
+
+def threshold_sweep(scores, labels) -> dict:
+    """The grid threshold with the best balanced accuracy, and the upstream 0.3 for comparison."""
+    s, y = np.asarray(scores, float), np.asarray(labels, bool)
+
+    def at(t):
+        pred = s > t
+        present = float(pred[y].mean()) if y.any() else None
+        absent = float((~pred[~y]).mean()) if (~y).any() else None
+        return {"threshold": float(t), "present_recall": present, "absent_recall": absent,
+                "balanced_accuracy": None if None in (present, absent) else (present + absent) / 2}
+
+    best = max((at(t) for t in THRESHOLD_GRID), key=lambda r: r["balanced_accuracy"] or -1)
+    return {"best": best, "upstream_0.3": at(UPSTREAM_THRESHOLD)}
+
+
+def presence_windows(run: Path, results: Path, groups: dict[str, str] | None = None) -> list[dict]:
+    """One row per 1 s window, job, and target: the mean presence probability and ground truth.
+
+    A stem counts as present in a window when it is part of the case input and its
+    RMS is within 40 dB of the track's loudest stem second (`ACTIVE_DB`).
+    """
+    manifest = load_manifest(run)
+    peaks, windows = {}, []
+    for job_name, meta in sorted(manifest["jobs"].items()):
+        track, start, count = meta["track"], meta["start_sample"], meta["sample_count"]
+        if track not in peaks:
+            stems = {s: np.load(run / "references" / track / f"{s}.npy", mmap_mode="r", allow_pickle=False)
+                     for s in STEMS}
+            n = min(len(v) for v in stems.values()) // SECOND
+            levels = {s: np.sqrt(np.mean(np.square(np.asarray(v[:n * SECOND]).mean(axis=1).reshape(n, SECOND),
+                                                   dtype=np.float64), axis=1)) for s, v in stems.items()}
+            peaks[track] = (max(float(level.max()) for level in levels.values()), levels)
+        peak, levels = peaks[track]
+        report_path = results / job_name / "report.json"
+        if not report_path.is_file():
+            raise ValueError(f"{job_name}: no result report at {report_path}")
+        report = json.loads(report_path.read_text())
+        if report.get("job_sha256") != digest(run / "jobs" / job_name / "job.json"):
+            raise ValueError(f"{job_name}: report is for a different job")
+        if not validate_presence(report, count):
+            raise ValueError(f"{job_name}: the result has no presence probabilities")
+        for target, family in EXPECTED.items():
+            presence = report["pairs"][target]["presence"]
+            probabilities = presence_values(presence, count).astype(np.float64)
+            frame = presence["frame_samples"]
+            for offset in range(0, count - SECOND + 1, SECOND):
+                second = (start + offset) // SECOND
+                level = levels[family][second] if second < len(levels[family]) else 0.0
+                present = family in meta["stems"] and 20 * np.log10(max(level, 1e-12) / peak) > ACTIVE_DB
+                p = probabilities[offset // frame:offset // frame + SECOND // frame]
+                windows.append({"job": job_name, "track": track, "case": meta["case"], "target": target,
+                                "family": family, "present": bool(present),
+                                "group": (groups or {}).get(track, "all"),
+                                "mean_probability": float(p.mean()) if len(p) else 0.0})
+    return windows
+
+
+def presence_summary(windows: list[dict]) -> dict:
+    summary = {}
+    for target in EXPECTED:
+        rows = [w for w in windows if w["target"] == target]
+        scores, labels = [w["mean_probability"] for w in rows], [w["present"] for w in rows]
+        entry = {"windows": len(rows), "present": int(sum(labels)), "auc": auc(scores, labels),
+                 **threshold_sweep(scores, labels), "by_group": {}, "by_track": {}}
+        for key, field in (("by_group", "group"), ("by_track", "track")):
+            for value in sorted({w[field] for w in rows}):
+                sub = [w for w in rows if w[field] == value]
+                entry[key][value] = {"auc": auc([w["mean_probability"] for w in sub], [w["present"] for w in sub]),
+                                     "absent": sum(not w["present"] for w in sub), "windows": len(sub)}
+        summary[target] = entry
+    return summary
+
+
+def _median(values):
+    return float(np.median(values)) if values else None
+
+
+def separation_summary(jobs: dict) -> dict:
+    """Absent-target fill-in and present-target gains from a score-musdb summary."""
+    absent, present = {t: [] for t in EXPECTED}, {t: [] for t in EXPECTED}
+    for rows in jobs.values():
+        for target, row in rows.items():
+            if row["absent_pass"] is None:
+                gain = row["expected_gain_at_lag"]
+                if gain is None:
+                    gain = row["expected_gain_in_target"]
+                if gain is not None:
+                    present[target].append(gain)
+            else:
+                absent[target].append((row["target_over_input_rms"], row["absent_pass"]))
+    return {t: {"absent_targets": len(absent[t]),
+                "absent_pass": sum(p for _, p in absent[t]),
+                "absent_ratio_median": _median([r for r, _ in absent[t]]),
+                "present_targets": len(present[t]),
+                "present_gain_median": _median(present[t]),
+                "present_gain_p10": float(np.percentile(present[t], 10)) if present[t] else None}
+            for t in EXPECTED}
+
+
+def prompt_summary(manifest: dict, jobs: dict, groups: dict[str, str] | None = None) -> dict:
+    """Median expected-stem gain of each vocal prompt on the 20 s mixes, by group."""
+    prompts = {}
+    for job_name, rows in jobs.items():
+        meta = manifest["jobs"][job_name]
+        if meta["case"] != "mix":
+            continue
+        group = (groups or {}).get(meta["track"], "all")
+        for target in VOCAL_PROMPTS:
+            prompts.setdefault(group, {}).setdefault(target, []).append(rows[target]["expected_gain_in_target"])
+    return {g: {t: _median([v for v in values if v is not None]) for t, values in targets.items()}
+            for g, targets in prompts.items()}
+
+
+def context_summary(context: dict) -> dict:
+    """Median gain of each context length, and how many tracks each wins, from musdb-context."""
+    gains, best = {}, {}
+    for rows in context.values():
+        for target, configs in rows.items():
+            for label, config in configs.items():
+                gains.setdefault(target, {}).setdefault(label, []).append(config["expected_target_gain"])
+            winner = max(configs, key=lambda k: configs[k]["expected_target_gain"])
+            best.setdefault(target, {}).setdefault(winner, 0)
+            best[target][winner] += 1
+    return {t: {"median_gain": {k: float(np.median(v)) for k, v in labels.items()}, "best_count": best[t]}
+            for t, labels in gains.items()}
+
+
+def load_groups(selection: Path) -> dict[str, str]:
+    """Track slug -> group reason from a selection file ({"reasons": {track name: reason}})."""
+    reasons = json.loads(selection.read_text()).get("reasons")
+    if not isinstance(reasons, dict):
+        raise ValueError(f"{selection}: expected a 'reasons' object mapping track names to groups")
+    return {slug(name): reason for name, reason in reasons.items()}
+
+
+def analyze(run: Path, results: Path, scores: Path, *, context: Path | None = None,
+            selection: Path | None = None) -> dict:
+    """Presence AUC and thresholds, separation, vocal prompts, and (optionally) context over a scored run.
+
+    `scores` is a score-musdb output directory, `context` a musdb-context file, and
+    `selection` a file whose "reasons" assign tracks to groups (otherwise all are "all").
+    """
+    manifest = load_manifest(run)
+    jobs = json.loads((scores / "summary.json").read_text())["jobs"]
+    unknown = sorted(set(jobs) - set(manifest["jobs"]))
+    if unknown:
+        raise ValueError(f"Scores name jobs that are not in the run: {', '.join(unknown)}")
+    groups = load_groups(selection) if selection else None
+    analysis = {"kind": ANALYSIS_KIND,
+                "presence": presence_summary(presence_windows(run, results, groups)),
+                "separation": separation_summary(jobs),
+                "vocal_prompts_by_group": prompt_summary(manifest, jobs, groups)}
+    if context is not None:
+        analysis["context"] = context_summary(json.loads(context.read_text()))
+    return analysis
+
+
+def _number(value, spec=".2f"):
+    return "-" if value is None else format(value, spec)
+
+
+def analysis_lines(analysis: dict) -> list[str]:
+    lines = ["PRESENCE (1 s windows, mean span probability)"]
+    for target, e in analysis["presence"].items():
+        b, u = e["best"], e["upstream_0.3"]
+        lines.append(f"  {target:15} AUC {_number(e['auc'], '.3f')}  best t={b['threshold']:.2f} "
+                     f"present {_number(b['present_recall'])} absent {_number(b['absent_recall'])} | "
+                     f"t=0.30 present {_number(u['present_recall'])} absent {_number(u['absent_recall'])}"
+                     f"  ({e['present']}/{e['windows']} present)")
+        worst = sorted((v["auc"], k) for k, v in e["by_track"].items() if v["auc"] is not None)[:2]
+        if worst:
+            lines.append(f"      worst tracks: {[(k, round(a, 3)) for a, k in worst]}")
+    lines.append("SEPARATION")
+    for target, s in analysis["separation"].items():
+        lines.append(f"  {target:15} absent pass {s['absent_pass']}/{s['absent_targets']} (median ratio "
+                     f"{_number(s['absent_ratio_median'])}) | present gain median "
+                     f"{_number(s['present_gain_median'])} p10 {_number(s['present_gain_p10'])}")
+    lines.append("VOCAL PROMPTS (median expected gain, 20 s mixes)")
+    for group, targets in sorted(analysis["vocal_prompts_by_group"].items()):
+        lines.append(f"  {group:44} " + "  ".join(f"{t} {_number(v, '.3f')}" for t, v in targets.items()))
+    if "context" in analysis:
+        lines.append("CONTEXT (median expected gain on the common core; tracks where each is best)")
+        for target, c in analysis["context"].items():
+            lines.append(f"  {target:15} " + "  ".join(f"{k} {v:.3f}" for k, v in c["median_gain"].items())
+                         + f"  best {c['best_count']}")
+    return lines
