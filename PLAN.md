@@ -454,7 +454,14 @@ Dependency licenses need a similarly concrete review before distribution. libpro
 
 ## 12. Most valuable next step
 
-Review the full-song 20s/2s `man singing` candidate before extending the
+The vocal policy is settled (owner, 2026-12-03): `singing voice` with
+20s/2s chunks is the default. Its seams and vocal passed full-song listening
+on Billie Jean. Two problems remain before bulk use: the target fills in
+before the vocal enters, and its accompaniment bleed changes from chunk to
+chunk. Gate vocal targets on presence next (TODO.md). The history below
+records how the policy was reached.
+
+Earlier: review the full-song 20s/2s `man singing` candidate before extending the
 library. In the shorter seam review, it kept the Billie Jean vocal audible
 through the main dropout and left join, with some bass bleed and a vocal
 fade at the left join. Both window lengths separated the reviewed Dibdin

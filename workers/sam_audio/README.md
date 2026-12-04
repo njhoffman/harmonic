@@ -32,8 +32,8 @@ The supplied recording already has a prepared 10-second job at
 `data/sam-jobs/billie-jean-v0.7.0/`. Preparing requires a new output directory.
 The job contains `job.json` and `input.npy`: a stereo float32 excerpt from the
 canonical 48 kHz decode, original file/PCM checksums, integer source sample offset,
-model/code revisions, prompts, and seed. Default prompts are `man singing`,
-`drums playing`, and `bass guitar playing`. To replace them:
+model/code revisions, prompts, and seed. Default prompts are `singing voice`
+(before v0.24.0: `man singing`), `drums playing`, and `bass guitar playing`. To replace them:
 
 ```sh
 .venv/bin/harmonic-sam prepare '/path/track.flac' --output data/sam-jobs/custom \
@@ -224,7 +224,7 @@ state, not reusable catalog artifacts. Preserve the separated outputs for review
 
 The worker also accepts `run-song PLAN --output DIRECTORY` (or
 `just sam-run-song PLAN DIRECTORY`). Prepare the complete recording locally with
-`just sam-prepare-song AUDIO PLAN 10 2`; each child remains a bounded excerpt
+`just sam-prepare-song AUDIO PLAN 20 2` (the default); each child remains a bounded excerpt
 using the existing pinned model/settings. The song plan pins the auxiliary text
 revision and binds source identity, all input/job hashes, sample coordinates,
 prompts, seed, chunk duration, and overlap.
@@ -531,6 +531,34 @@ mpv --no-config --replaygain=no --volume=93 \
 mpv --no-config --replaygain=no --volume=95 \
   --playlist=data/aws-gpu/vocal-followup/listening/instrumental-review.m3u
 ```
+
+### Vocal prompt and context policy (2026-12-03)
+
+Since v0.24.0, the default vocal prompt is `singing voice` and full songs
+are prepared as 20 s chunks with 2 s overlap. The owner compared four
+full-song Billie Jean versions by ear: `man singing` and `singing voice`,
+each at 10s/2s and 20s/2s. The packet and notes are in
+`data/aws-gpu/vocal-prompt-song/` (`listening/focused-review.m3u`,
+`listening/full-track-review.m3u`, `listening-notes.md`).
+
+| Version | Owner finding |
+| --- | --- |
+| `singing voice` 20s/2s (chosen) | Consistent vocal through the song. Residual has hardly any vocal and seamless instruments. Bleed of bass, keyboard or drums in the target varies by section |
+| `singing voice` 10s/2s | Clear vocal, but instruments switch in and out more often. Vocal bleeds into the residual at about 1:45 and 2:35 |
+| `man singing` 20s/2s (old default) | Target nearly silent at 1:48-2:25 and at 116-124 s, with the vocal left in the residual |
+| `man singing` 10s/2s (v0.12.0) | Least stable: instruments and vocal drop in and out throughout |
+
+Seams and the vocal were approved for `singing voice` 20s/2s. Full-song
+consistency was not, because of two problems:
+
+- Before the vocal enters (0-30 s, presence 0.08), the target carries the
+  mix.
+- The accompaniment bleed in the target changes in steps. The bass-band
+  step at 126 s falls on a chunk seam.
+
+Both are open in TODO.md. MUSDB18 favoured 10 s chunks slightly (0.880
+against 0.862 for `singing voice`), but listening to the full song outweighed
+that difference.
 
 ### Automated vocal benchmark
 

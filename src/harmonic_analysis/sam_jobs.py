@@ -22,7 +22,9 @@ JOB_KIND = "harmonic.sam-audio-excerpt.v1"
 MODEL = "facebook/sam-audio-large-tv"
 MODEL_REVISION = "b9fc94687ec044c570cbe30b8c28100cd056f1cb"
 SOURCE_REVISION = "bb4c6999d2677c7402360e426afc01ddfad6dce0"
-DEFAULT_TARGETS = {"vocals": "man singing", "drums": "drums playing", "bass": "bass guitar playing"}
+# Vocal prompt policy (owner listening, 2026-12-03): `singing voice` kept the Billie Jean
+# vocal where `man singing` lost whole chunks (116-124 s), and led every MUSDB18 register group.
+DEFAULT_TARGETS = {"vocals": "singing voice", "drums": "drums playing", "bass": "bass guitar playing"}
 SETTINGS = {"predict_spans": False, "reranking_candidates": 1,
             "ode_method": "midpoint", "ode_step_size": 0.0625, "dtype": "float32"}
 # Presence is measured beside separation, never used to anchor it (predict_spans

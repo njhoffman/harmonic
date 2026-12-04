@@ -205,6 +205,24 @@ class SongChunkTests(unittest.TestCase):
         self.assertIn('Output already exists', again.stderr)
         self.assertNotIn('Traceback', again.stderr)
 
+    @requires(shutil.which('ffmpeg'), 'Install FFmpeg')
+    def test_prepare_song_defaults_to_singing_voice_in_20s_chunks_with_2s_overlap(self):
+        audio = self.root/'song.wav'
+        signal = (np.sin(np.arange(45*48000)*2*np.pi*220/48000)*12000).astype('<i2')
+        with wave.open(str(audio), 'wb') as handle:
+            handle.setnchannels(2); handle.setsampwidth(2); handle.setframerate(48000)
+            handle.writeframes(np.column_stack([signal, signal]).tobytes())
+        result = self.cli('prepare-song', audio, '--output', self.root/'default-plan')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        plan, _ = load_plan(self.root/'default-plan')
+        self.assertEqual((plan['chunk_samples'], plan['overlap_samples']), (20*48000, 2*48000))
+        self.assertEqual(plan['targets'], {'vocals': 'singing voice', 'drums': 'drums playing',
+                                           'bass': 'bass guitar playing'})
+        self.assertEqual([chunk['start_sample'] for chunk in plan['chunks']], [0, 18*48000, 36*48000])
+        explicit = self.cli('prepare-song', audio, '--output', self.root/'ten-plan', '--chunk-duration', '10')
+        self.assertEqual(explicit.returncode, 0, explicit.stderr)
+        self.assertEqual(load_plan(self.root/'ten-plan')[0]['chunk_samples'], 10*48000)
+
     def test_target_arguments_must_be_distinct_name_description_pairs(self):
         for command in ('prepare', 'prepare-song'):
             for targets in (['vocals'], ['vocals=man singing', 'vocals=woman singing']):

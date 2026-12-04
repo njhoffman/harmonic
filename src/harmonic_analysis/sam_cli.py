@@ -63,11 +63,11 @@ def main() -> int:
     song = commands.add_parser("prepare-song", help="Prepare a portable overlapping full-song chunk plan")
     song.add_argument("audio", type=Path)
     song.add_argument("--output", type=Path, required=True)
-    song.add_argument("--chunk-duration", type=float, default=10)
-    song.add_argument("--overlap", type=float, default=2)
+    from .sam_chunks import DEFAULT_CHUNK_SECONDS, DEFAULT_OVERLAP_SECONDS, TEXT_REVISION
+    song.add_argument("--chunk-duration", type=float, default=DEFAULT_CHUNK_SECONDS)
+    song.add_argument("--overlap", type=float, default=DEFAULT_OVERLAP_SECONDS)
     song.add_argument("--seed", type=int, default=2026)
     song.add_argument("--target", action="append", metavar="NAME=DESCRIPTION")
-    from .sam_chunks import TEXT_REVISION
     song.add_argument("--text-revision", default=TEXT_REVISION, help="Pinned auxiliary model commit")
     plan_check = commands.add_parser("inspect-song", help="Verify every input chunk and full canonical PCM hash")
     plan_check.add_argument("plan", type=Path)

@@ -84,7 +84,22 @@ Local evidence is ignored by Git. See the
   at 24–36 seconds, improved the main dropout at 78–96 seconds, and stayed
   mostly vocal at 258–270 seconds. Both window lengths left singing in the
   residual at 116–124 seconds. Full-song listening approval remains open.
-- [ ] **Establish a consistent context and prompt policy** (p1) [test]
+  **Four-way Billie Jean review (owner, 2026-12-03):** notes in
+  `data/aws-gpu/vocal-prompt-song/listening-notes.md`. The owner chose
+  `singing voice` 20s/2s and approved its vocal and seams: no audible
+  crossfade artifacts, a consistent vocal through the song, and a residual with
+  "hardly any voice bleeding, consistent and seamless" instruments.
+  Consistency is not approved, for two reasons. First, before the vocal enters
+  (0-30 s; presence 0.08 at 15-23 s) the target carries the mix. Second, the
+  bass, keyboard and drum bleed in the target changes in steps (bass leaves at
+  about 2:10 and returns 2:30-3:10; drums thin in the residual from 3:20). The
+  step at 2:06 falls on a chunk seam (126-128 s), which suggests each chunk
+  settles its bleed on its own. `man singing` 20s lost the vocal for whole
+  chunks (target nearly silent 1:48-2:25 and at 116-124 s, both
+  chunk-aligned). Both 10 s versions switched instruments every few chunks
+  and left vocal in the residual (1:45, 2:35). Follow-ups: "Gate vocal targets
+  where presence is low" and "Even out chunk-to-chunk bleed in vocal targets".
+- [x] **Establish a consistent context and prompt policy** (p1) [test]
   The 80–90 second repeat reproduced the dropout. The owner heard the phrase
   in the 75–95 second target with bass bleed and quieter vocals in its residual.
   The 78–88 second target mostly contained drums despite its higher RMS.
@@ -128,6 +143,27 @@ Local evidence is ignored by Git. See the
   against 0.50 and 0.48. At 15-23 s, where presence is 0.08 (no vocal), all
   targets carry fill-in. **Owner listening decides** whether `singing voice`
   10s/2s becomes the default.
+  **Done (owner, 2026-12-03, v0.24.0):** the policy is `singing voice` with 20 s
+  chunks and 2 s overlap. It is now the default for `prepare`, `prepare-song`
+  and `sam-vocal-benchmark-prepare`. By ear, 20 s beat 10 s on Billie Jean: 10 s
+  switched bleed more often and left more vocal in the residual. This holds
+  even though 10 s scored slightly better on MUSDB18 (0.880 against 0.862).
+  Bass keeps the same 20 s chunks for now: MUSDB favoured 10 s for bass, and
+  per-target chunk lengths would need separate plans.
+- [ ] **Gate vocal targets where presence is low** (p1) [feature]
+  On Billie Jean the `singing voice` target carries the mix before the vocal
+  enters (presence 0.08 at 15-23 s), and MUSDB absent targets are always filled
+  with a whole instrument. Decide whether the gate belongs in the feature
+  bundle or in the scene layer, which already receives the raw presence. In
+  the bundle it would attenuate target features where presence is below 0.36
+  (with a short ramp). In the scene layer it would read presence as it does
+  now. Then check the Billie Jean intro by ear.
+- [ ] **Even out chunk-to-chunk bleed in vocal targets** (p2) [test]
+  The Billie Jean `singing voice` 20s target keeps differing amounts of bass,
+  keyboard and drums from one chunk to the next (owner, 2026-12-03). A
+  bass-band share step at 126 s falls on a seam. Measure each chunk's band
+  shares on the stitched song, and test whether a longer overlap or longer
+  chunks reduce the steps.
 - [x] **Build a reference-based vocal benchmark** (p1) [test]
   Prepare mixture, vocal-only, and accompaniment-only jobs from aligned
   stems. Validate job and result identity, score reference contributions,
@@ -169,8 +205,11 @@ Local evidence is ignored by Git. See the
   0.27) are real false alarms; set 27 is a real bass miss (bass audible, clip
   mean 0.05). The vocal misses at a job's first second (19, 20) match a
   measured edge effect: `singing voice` misses 27% of present first-second
-  windows against 7% inside a job (drums and bass are flat). Sets 17, 19 and
-  20 do not say whether a voice is audible in the flagged second.
+  windows against 7% inside a job (drums and bass are flat). Follow-up answers:
+  in sets 19 and 20 the voice is audible for the whole clip, so their
+  first-second misses are model errors at the job start; in set 17 a faint voice
+  appears about 2 s after the flagged second, so that window is a false alarm
+  next to a brief real vocal.
 - [ ] **Find a bass presence prompt that does not fire on guitar** (p2) [test]
   Owner listening (2026-12-03) heard guitar in every absent-bass target that
   `bass guitar playing` presence scored 0.66-0.99 (sets 6, 9, 12, 25, 26). Score

@@ -509,10 +509,13 @@ Prepare the complete recording as overlapping canonical PCM chunks locally:
 
 ```sh
 just sam-prepare-song 'data/tracks/Michael Jackson - Billie Jean.mp3' \
-  data/sam-jobs/billie-jean-song-v0.12.0 10 2
+  data/sam-jobs/billie-jean-song 20 2
 ```
 
-The default is 10-second chunks with 2-second overlaps. Durations become integer
+The default is 20-second chunks with 2-second overlaps and the prompts
+`singing voice`, `drums playing` and `bass guitar playing` (vocal policy chosen
+by owner listening on 2026-12-03; see the
+[worker guide](workers/sam_audio/README.md#vocal-prompt-and-context-policy-2026-12-03)). Durations become integer
 48 kHz sample counts; chunks are capped at 30 seconds and overlap must be
 positive and less than half a chunk. The final chunk ends exactly at the last
 source sample. `harmonic-sam inspect-song PLAN` and worker preflight validate
@@ -605,8 +608,8 @@ the other is 0.000106; at 88–90 seconds the levels differ by about 26.6 times.
 These measurements identify overlaps to audition, not a ground-truth quality
 score. Compare left/right/blended/original-mono clips in
 `data/source-check-v0.12.0/seam-review/`; the retained measurements are in
-`data/aws-gpu/song-v0.12.0/measurements.json`. The 10s/2s policy is an experimental
-baseline, with listening and prompt-consistency review pending before bulk use.
+`data/aws-gpu/song-v0.12.0/measurements.json`. The 10s/2s policy was the experimental
+baseline at the time; the default is now `singing voice` at 20s/2s.
 
 The raw 80–90 second estimate has the lowest vocal-to-mix RMS ratio of all 37
 chunks. The stitched target at 82–88 seconds matches that raw estimate sample

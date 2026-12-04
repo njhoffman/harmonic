@@ -5,6 +5,27 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-03
+
+### Changed
+
+- The default vocal prompt is now `singing voice` (was `man singing`) for
+  `harmonic-sam prepare`, `prepare-song` and `just sam-vocal-benchmark-prepare`.
+- Full songs are now prepared as 20-second chunks with 2-second overlaps
+  (was 10 s). This applies to `harmonic-sam prepare-song` and
+  `just sam-prepare-song`. Pass `--chunk-duration 10` (or `just sam-prepare-song
+  AUDIO PLAN 10 2`) to keep the old length. Existing plans and results are
+  unaffected, since each plan records its own chunk length and prompts.
+
+### Validation
+
+- Owner listening on four full-song Billie Jean versions (two prompts, each at
+  10s/2s and 20s/2s) chose `singing voice` 20s/2s. Its seams and vocal are
+  approved. Full-song consistency stays open: the target fills in before the
+  vocal enters, and its accompaniment bleed changes between chunks.
+  `man singing` 20s lost the vocal for whole chunks. Details are in the worker
+  guide, under "Vocal prompt and context policy".
+
 ## [0.23.1] - 2026-12-03
 
 ### Validation
@@ -930,7 +951,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.23.1...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.24.0...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -994,3 +1015,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.22.10]: https://github.com/njhoffman/harmonic/tree/v0.22.10
 [0.23.0]: https://github.com/njhoffman/harmonic/tree/v0.23.0
 [0.23.1]: https://github.com/njhoffman/harmonic/tree/v0.23.1
+[0.24.0]: https://github.com/njhoffman/harmonic/tree/v0.24.0

@@ -75,7 +75,7 @@ sam-validate job="data/sam-jobs/billie-jean" result="data/sam-results/billie-jea
     {{ quote(python) }} -m harmonic_analysis.sam_cli validate {{ quote(job) }} {{ quote(result) }}
 
 # Prepare mixed, vocal-only, and accompaniment-only benchmark jobs from aligned stems.
-sam-vocal-benchmark-prepare vocal accompaniment output start="0" duration="12" prompt="man singing": sync
+sam-vocal-benchmark-prepare vocal accompaniment output start="0" duration="12" prompt="singing voice": sync
     {{ quote(python) }} -m harmonic_analysis.sam_cli prepare-vocal-benchmark {{ quote(vocal) }} {{ quote(accompaniment) }} --output {{ quote(output) }} --start {{ quote(start) }} --duration {{ quote(duration) }} --prompt {{ quote(prompt) }}
 
 # Score a validated mixed benchmark result against its reference stems (report v2).
@@ -109,7 +109,7 @@ sam-musdb-analyze run results scores output *options: sync
     {{ quote(python) }} -m harmonic_analysis.sam_cli analyze-musdb "$1" "$2" "$3" --output "$4" "${@:5}"
 
 # Prepare a complete recording as <=30s chunks with sample-based overlap.
-sam-prepare-song audio=default_audio output="data/sam-jobs/billie-jean-song" chunk="10" overlap="2": sync
+sam-prepare-song audio=default_audio output="data/sam-jobs/billie-jean-song" chunk="20" overlap="2": sync
     {{ quote(python) }} -m harmonic_analysis.sam_cli prepare-song {{ quote(audio) }} --output {{ quote(output) }} --chunk-duration {{ quote(chunk) }} --overlap {{ quote(overlap) }}
 
 # Separate a song with one loaded model, reusing only validated matching completed chunks.

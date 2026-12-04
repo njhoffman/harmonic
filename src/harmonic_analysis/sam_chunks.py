@@ -23,6 +23,10 @@ PLAN_KIND = "harmonic.sam-audio-song-job.v1"
 RESULT_KIND = "harmonic.sam-audio-song-result.v1"
 BLEND = "half_cosine_complementary_v1"
 TEXT_REVISION = "a9723ea7f1b39c1eae772870f3b547bf6ef7e6c1"
+# Context policy (owner listening, 2026-12-03): 20 s chunks gave the most consistent
+# full-song vocal and residual on Billie Jean; 10 s chunks switched bleed more often.
+DEFAULT_CHUNK_SECONDS = 20.0
+DEFAULT_OVERLAP_SECONDS = 2.0
 COMMON = ("source", "model", "auxiliary_text_model", "normalized_config_sha256", "settings", "seed",
           "semantics", "channel_reduction", "anchors", "codec_hop_samples", "worker_code_sha256", "worker_lock_sha256")
 
@@ -71,7 +75,8 @@ def make_plan(samples: np.ndarray, source: dict, output: Path, *, chunk: int, ov
     return output.resolve() / "plan.json"
 
 
-def prepare_song(audio: Path, output: Path, *, chunk_seconds: float = 10, overlap_seconds: float = 2,
+def prepare_song(audio: Path, output: Path, *, chunk_seconds: float = DEFAULT_CHUNK_SECONDS,
+                 overlap_seconds: float = DEFAULT_OVERLAP_SECONDS,
                  targets: dict[str, str] | None = None, seed: int = 2026,
                  text_revision: str = TEXT_REVISION) -> Path:
     from .analysis import decode_audio
