@@ -23,7 +23,7 @@ just render-check
 just catalog-add  # Register the existing Billie Jean bundle once.
 just catalog
 just todo
-just web      # Explorer and wiki on http://127.0.0.1:8765/ (after `just web-install`)
+just web      # Explorer and wiki on http://127.0.0.1:8888/ (after `just web-install`)
 ```
 
 Long terminal commands show gradient activity bars and elapsed time. Feature
@@ -272,7 +272,7 @@ readable on GitHub).
 
 ```sh
 just web-install    # once: npm ci in web/ (Node.js 24+ and npm)
-just web            # build the app and the data, then serve http://127.0.0.1:8765/
+just web            # build the app and the data, then serve http://127.0.0.1:8888/
 just web-test       # vitest only; `just test` also runs it when web/node_modules exists
 ```
 
@@ -281,7 +281,7 @@ versions; missing runs are skipped). It writes `build/web/data/explorer.json`, a
 the WAVs it may serve, and a cache of 16-bit input audio. Nothing under `data/` changes.
 `harmonic-web serve` answers only on 127.0.0.1 by default. It serves the app, the data and the
 indexed WAVs, with byte ranges so playback can seek. From another computer, forward the port:
-`ssh -L 8765:127.0.0.1:8765 HOST`.
+`ssh -L 8888:127.0.0.1:8888 HOST`.
 
 The explorer has four views:
 

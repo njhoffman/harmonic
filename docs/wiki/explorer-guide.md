@@ -7,13 +7,13 @@ and plays any segment of the input, target or residual.
 
 ```sh
 just web-install   # once: installs the front-end packages into web/node_modules
-just web           # builds the app and the explorer data, then serves http://127.0.0.1:8765/
+just web           # builds the app and the explorer data, then serves http://127.0.0.1:8888/
 ```
 
 `just web` reads the runs listed in `web/sources.json`; runs that are missing on this computer
 are skipped. The data and a cache of input audio go to `build/web/`. Nothing under `data/` is
 changed, and the server only answers on 127.0.0.1. To view it from another computer, forward the
-port over SSH: `ssh -L 8765:127.0.0.1:8765 HOST`, then open `http://127.0.0.1:8765/` there.
+port over SSH: `ssh -L 8888:127.0.0.1:8888 HOST`, then open `http://127.0.0.1:8888/` there.
 
 ## Overview
 

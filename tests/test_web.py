@@ -100,6 +100,20 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(data["thresholds"]["vocals_singing"], 0.36)
 
 
+class CommandTests(unittest.TestCase):
+    def test_serve_defaults_to_localhost_port_8888(self):
+        import subprocess
+        import sys
+        result = subprocess.run([sys.executable, "-m", "harmonic_analysis.web", "serve", "--help"],
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("default: 8888", result.stdout)
+        from harmonic_analysis.web import make_server
+        import inspect
+        self.assertEqual(inspect.signature(make_server).parameters["port"].default, 8888)
+        self.assertEqual(inspect.signature(make_server).parameters["host"].default, "127.0.0.1")
+
+
 class ServerTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

@@ -295,7 +295,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_file(head=True)
 
 
-def make_server(app: Path, output: Path, host: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPServer:
+def make_server(app: Path, output: Path, host: str = "127.0.0.1", port: int = 8888) -> ThreadingHTTPServer:
     return ThreadingHTTPServer((host, port), partial(Handler, app=app.resolve(), output=output.resolve()))
 
 
@@ -310,7 +310,7 @@ def main() -> int:
     serve_cmd.add_argument("--app", type=Path, default=Path("web/dist"), help="Built React app (npm run build)")
     serve_cmd.add_argument("--output", type=Path, default=Path("build/web"), help="harmonic-web build output")
     serve_cmd.add_argument("--host", default="127.0.0.1")
-    serve_cmd.add_argument("--port", type=int, default=8765)
+    serve_cmd.add_argument("--port", type=int, default=8888, help="Port on the host (default: 8888)")
     arguments = parser.parse_args()
     try:
         if arguments.command == "build":
