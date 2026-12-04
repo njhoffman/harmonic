@@ -1,0 +1,24 @@
+{
+  "name": "harmonic-web",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Harmonic local web interface: presence explorer and wiki (version follows pyproject.toml)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "marked": "^15.0.12",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@vitejs/plugin-react": "^4.7.0",
+    "jsdom": "^25.0.1",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  }
+}

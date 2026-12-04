@@ -1,0 +1,162 @@
+import http.client
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import threading
+import unittest
+import wave
+
+import numpy as np
+
+from support import requires
+from harmonic_analysis.sam_jobs import presence_record, save_pair
+from harmonic_analysis.web import AudioIndex, build, make_server, second_db, second_means
+
+SR = 48000
+
+
+def write_wav(path: Path, samples: np.ndarray, channels: int = 2) -> None:
+    pcm = (np.clip(samples, -1, 1) * 32767).astype("<i2")
+    with wave.open(str(path), "wb") as handle:
+        handle.setnchannels(channels)
+        handle.setsampwidth(2)
+        handle.setframerate(SR)
+        handle.writeframes(np.repeat(pcm, channels).tobytes() if channels > 1 else pcm.tobytes())
+
+
+class HelperTests(unittest.TestCase):
+    def test_levels_per_second_and_presence_means(self):
+        x = np.concatenate([np.full(SR, 0.1), np.zeros(SR), np.full(SR // 2, 1.0)])
+        self.assertEqual(second_db(x, 3), [-20.0, -90.0, 0.0])  # a partial last second is measured over its samples
+        self.assertEqual(second_db(x, 4)[3], -90.0)  # beyond the end: silence
+        frames = np.concatenate([np.full(25, 0.2), np.full(25, 0.8), np.full(10, 1.0)])
+        self.assertEqual(second_means(frames, 4), [0.2, 0.8, 1.0, None])
+
+    def test_cached_input_audio_is_written_once_per_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            index = AudioIndex(Path(tmp) / "cache")
+            calls = []
+            def make():
+                calls.append(1)
+                return np.full(SR, 2.0)  # over full scale: normalized, not clipped
+            url = index.cached_pcm16("input", "sha-a", make)
+            self.assertTrue(url.startswith("audio/") and url.endswith(".wav"))
+            again = index.cached_pcm16("input", "sha-a", make)
+            self.assertEqual((url, len(calls)), (again, 1))
+            index.cached_pcm16("input", "sha-b", make)
+            self.assertEqual(len(calls), 2)
+            with wave.open(str(Path(tmp) / "cache/input.wav")) as handle:
+                peak = np.abs(np.frombuffer(handle.readframes(SR), "<i2")).max()
+            self.assertLessEqual(peak, 32767)
+            self.assertGreater(peak, 32000)
+
+
+@requires(shutil.which("ffmpeg"), "FFmpeg is required")
+class BuildTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        n = 3 * SR
+        mono = 0.2 * np.sin(2 * np.pi * 220 * np.arange(n) / SR)
+        (self.root / "tracks").mkdir()
+        write_wav(self.root / "tracks/song.wav", mono)
+        stitched = self.root / "stitched"
+        stitched.mkdir()
+        target = np.concatenate([np.zeros(SR), mono[SR:]]).astype(np.float32)
+        pair = save_pair(stitched, "vocals", target, (mono - target).astype(np.float32), mono, padding_limit=0)
+        presence = np.concatenate([np.full(25, 0.05), np.full(50, 0.9)])
+        pair.update(description="singing voice", presence=presence_record(presence, n))
+        report = {"sample_count": n, "chunking": {"chunk_samples": 2 * SR, "overlap_samples": SR // 2}, "pairs": {"vocals": pair}}
+        (stitched / "report.json").write_text(json.dumps(report))
+        self.sources = self.root / "sources.json"
+        self.sources.write_text(json.dumps({
+            "musdb": [{"run": "missing-run"}],
+            "songs": [{"id": "s", "name": "Song", "audio": "tracks/song.wav", "versions": [
+                {"label": "v1", "stitched": "stitched"}, {"label": "gone", "stitched": "nowhere"}]},
+                {"id": "x", "name": "Missing", "audio": "tracks/none.wav", "versions": []}]}))
+
+    def test_build_writes_song_levels_presence_gate_and_audio_index(self):
+        log = []
+        path = build(self.root, self.sources, self.root / "out", log=log.append)
+        data = json.loads(path.read_text())
+        self.assertEqual(data["kind"], "harmonic.web-explorer.v1")
+        self.assertEqual([t["id"] for t in data["tracks"]], ["s"])
+        track = data["tracks"][0]
+        self.assertEqual((track["seconds"], [v["label"] for v in track["versions"]]), (3, ["v1"]))
+        vocals = track["versions"][0]["prompts"]["vocals_singing"]
+        self.assertEqual(vocals["p"], [0.05, 0.9, 0.9])
+        self.assertEqual(vocals["gate"], [1, 1, 1])  # the hold opens the gate 0.52 s early, so second 0 is mostly open
+        self.assertEqual(vocals["target_db"][0], -90.0)
+        self.assertAlmostEqual(vocals["target_db"][2], track["input_db"][2], delta=0.2)
+        self.assertEqual((track["versions"][0]["chunk_seconds"], track["versions"][0]["overlap_seconds"]), (2.0, 0.5))
+        index = json.loads((self.root / "out/audio-index.json").read_text())
+        for url in (track["audio"]["input"], vocals["audio"]["target"], vocals["audio"]["residual"]):
+            self.assertTrue(Path(index[url.split("/")[-1]]).is_file())
+        self.assertTrue(any("skip version gone" in line for line in log))
+        self.assertTrue(any("skip song x" in line for line in log))
+        self.assertTrue(any("skip MUSDB run" in line for line in log))
+        self.assertEqual(data["thresholds"]["vocals_singing"], 0.36)
+
+
+class ServerTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        self.app, self.out = root / "app", root / "out"
+        (self.app / "assets").mkdir(parents=True)
+        (self.app / "index.html").write_text("<!doctype html><title>Harmonic</title>")
+        (self.app / "assets/app.js").write_text("console.log(1)")
+        (self.out / "data").mkdir(parents=True)
+        (self.out / "data/explorer.json").write_text('{"kind": "x"}')
+        self.audio = root / "secret-name.wav"
+        self.audio.write_bytes(bytes(range(256)) * 4)
+        (root / "private.txt").write_text("not served")
+        (self.out / "audio-index.json").write_text(json.dumps({"abc.wav": str(self.audio)}))
+        self.server = make_server(self.app, self.out, port=0)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+
+    def get(self, path, method="GET", headers=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=5)
+        conn.request(method, path, headers=headers or {})
+        response = conn.getresponse()
+        body = response.read()
+        conn.close()
+        return response, body
+
+    def test_app_data_and_spa_fallback(self):
+        response, body = self.get("/")
+        self.assertEqual((response.status, response.getheader("Content-Type")), (200, "text/html; charset=utf-8"))
+        self.assertIn(b"Harmonic", body)
+        self.assertEqual(self.get("/assets/app.js")[0].getheader("Content-Type"), "text/javascript")
+        self.assertEqual(self.get("/data/explorer.json")[1], b'{"kind": "x"}')
+        self.assertIn(b"Harmonic", self.get("/wiki/anything")[1])  # unknown app paths fall back to the app
+
+    def test_audio_ranges(self):
+        response, body = self.get("/audio/abc.wav")
+        self.assertEqual((response.status, len(body), response.getheader("Accept-Ranges")), (200, 1024, "bytes"))
+        response, body = self.get("/audio/abc.wav", headers={"Range": "bytes=10-19"})
+        self.assertEqual((response.status, body, response.getheader("Content-Range")), (206, bytes(range(10, 20)), "bytes 10-19/1024"))
+        response, body = self.get("/audio/abc.wav", headers={"Range": "bytes=1020-"})
+        self.assertEqual((response.status, body), (206, bytes(range(252, 256))))
+        response, body = self.get("/audio/abc.wav", headers={"Range": "bytes=-3"})
+        self.assertEqual(body, bytes(range(253, 256)))
+        self.assertEqual(self.get("/audio/abc.wav", headers={"Range": "bytes=2000-"})[0].status, 416)
+        self.assertEqual(self.get("/audio/abc.wav", headers={"Range": "lines=1-2"})[0].status, 416)
+        response, body = self.get("/audio/abc.wav", method="HEAD")
+        self.assertEqual((response.status, body, response.getheader("Content-Length")), (200, b"", "1024"))
+
+    def test_only_indexed_files_are_served(self):
+        self.assertEqual(self.get("/audio/secret-name.wav")[0].status, 404)
+        self.assertEqual(self.get("/audio/../private.txt")[0].status, 404)
+        for path in ("/../private.txt", "/%2e%2e/private.txt", "/assets/../../private.txt"):
+            response, body = self.get(path)
+            self.assertNotIn(b"not served", body, path)
+
+
+if __name__ == "__main__":
+    unittest.main()

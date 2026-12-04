@@ -1,0 +1,32 @@
+{
+  "comment": "Local evidence the web explorer reads. Paths are relative to the repository root; missing runs are skipped.",
+  "musdb": [
+    {"run": "data/aws-gpu/musdb-wide-run"}
+  ],
+  "songs": [
+    {
+      "id": "billie-jean",
+      "name": "Michael Jackson - Billie Jean",
+      "audio": "data/tracks/Michael Jackson - Billie Jean.mp3",
+      "versions": [
+        {"label": "man singing 10s/2s (v0.12.0)", "stitched": "data/stitch-memory-20261120/final"},
+        {"label": "man singing 20s/2s", "stitched": "data/aws-gpu/vocal-full-song/stitched"},
+        {"label": "singing voice 10s/2s", "stitched": "data/aws-gpu/vocal-prompt-song/stitched/singing-10s",
+         "plan": "data/aws-gpu/vocal-prompt-song/jobs/singing-10s/plan.json",
+         "results": "data/aws-gpu/vocal-prompt-song/output/results/singing-10s"},
+        {"label": "singing voice 20s/2s", "stitched": "data/aws-gpu/vocal-prompt-song/stitched/singing-20s",
+         "plan": "data/aws-gpu/vocal-prompt-song/jobs/singing-20s/plan.json",
+         "results": "data/aws-gpu/vocal-prompt-song/output/results/singing-20s"},
+        {"label": "all prompts 20s/2s (v0.26 defaults)", "stitched": "data/aws-gpu/song-policy-v0.26.1/stitched/all-20s",
+         "plan": "data/aws-gpu/song-policy-v0.26.1/jobs/all-20s/plan.json",
+         "results": "data/aws-gpu/song-policy-v0.26.1/output/results/all-20s"},
+        {"label": "singing voice 20s/4s", "stitched": "data/aws-gpu/song-policy-v0.26.1/stitched/vocals-20s-4s",
+         "plan": "data/aws-gpu/song-policy-v0.26.1/jobs/vocals-20s-4s/plan.json",
+         "results": "data/aws-gpu/song-policy-v0.26.1/output/results/vocals-20s-4s"},
+        {"label": "singing voice 30s/4s", "stitched": "data/aws-gpu/song-policy-v0.26.1/stitched/vocals-30s-4s",
+         "plan": "data/aws-gpu/song-policy-v0.26.1/jobs/vocals-30s-4s/plan.json",
+         "results": "data/aws-gpu/song-policy-v0.26.1/output/results/vocals-30s-4s"}
+      ]
+    }
+  ]
+}

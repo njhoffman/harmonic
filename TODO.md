@@ -546,50 +546,6 @@ Local evidence is ignored by Git. See the
   supported fallback elsewhere. Interactive prompt pasting awaits owner use;
   do not submit copied text to another pane.
 
-## Web interface and documentation (P2)
-
-- [~] **Build the Harmonic web interface** (p2) [feature]
-  A local web app for exploring analysis and separation results, beside the
-  native player.
-  - **Front end:** React + Vite in `web/` (plain JSX). Hash routes for
-    Overview, Timeline, Compare and Wiki.
-  - **Data:** `harmonic-web build` writes `build/web/` from local `data/`
-    through a sources list (MUSDB runs, song versions), skipping missing runs.
-  - **Server:** `harmonic-web serve` (`just web`) serves the app, the data and
-    WAV audio on 127.0.0.1 with HTTP Range (seekable). Only files listed by the
-    build are served; nothing leaves the machine. From charon, use an SSH
-    tunnel.
-  - **Tests:** vitest for metrics and components; Python for the data
-    builder and server (Range, path whitelist).
-- [~] **Port the presence explorer** (p2) [feature]
-  From the 2026-12-03 artifact (scratchpad prototype).
-  - **Overview:** computed warnings, hints and suggestions; prompt x context
-    ranking (composite of stem gain, leakage, presence balanced accuracy and
-    absent fill-in); Billie Jean versions ranked by overlap disagreement; a
-    case x prompt table.
-  - **Timeline:** song; cases or versions; 10/20/30 s context; prompts; layers
-    (presence, clip mean, threshold, target/residual/input RMS, target gain);
-    highlight of misses and false alarms; clip-window and per-prompt threshold
-    sliders; seams; zoom.
-  - **Segments:** select by drag, stats per lane, play input/target/residual,
-    pin.
-  - **Compare:** pinned segments, and context windows on the shared core.
-  - **Help:** every legend item and metric links to the glossary.
-  - **Billie Jean:** the version set is listed in a sources file, not
-    hard-coded.
-- [~] **Write the project wiki** (p2) [docs]
-  Markdown in `docs/wiki/`, rendered in the web app and readable on GitHub:
-  - glossary;
-  - project basics (pipeline, bundles, player, SAM worker);
-  - the science of stem separation (masking and generative separation,
-    prompting, presence detection);
-  - criteria for an accurate target (gain, leakage, fill-in, presence
-    accuracy, consistency, listening);
-  - what makes it hard (spectral overlap, absent targets, context, chunk
-    edges, quiet passages, label rules);
-  - measures that increase accuracy (gating, thresholds, prompts, context,
-    stitching, listening checks).
-
 ## Later milestones (P3)
 
 - [ ] **Build spatial, radial, and vocal/lyric scenes** (p3) [feature]
@@ -785,3 +741,59 @@ Local evidence is ignored by Git. See the
 - [x] **Reassess documentation and the running backlog** (p2) [docs]
   Review implementation/evidence after v0.12.0, remove stale future-work/access
   claims, prioritize vocal consistency, and record reliability/scale follow-ups.
+
+### Web interface and documentation (completed 2026-12-03)
+
+- [x] **Build the Harmonic web interface** (p2) [feature]
+  A local web app for exploring analysis and separation results, beside the
+  native player.
+  - **Front end:** React + Vite in `web/` (plain JSX). Hash routes for
+    Overview, Timeline, Compare and Wiki.
+  - **Data:** `harmonic-web build` writes `build/web/` from local `data/`
+    through a sources list (MUSDB runs, song versions), skipping missing runs.
+  - **Server:** `harmonic-web serve` (`just web`) serves the app, the data and
+    WAV audio on 127.0.0.1 with HTTP Range (seekable). Only files listed by the
+    build are served; nothing leaves the machine. From charon, use an SSH
+    tunnel.
+  - **Tests:** vitest for metrics and components; Python for the data
+    builder and server (Range, path whitelist).
+  **Done (v0.28.0):** `web/`, `harmonic-web build|serve`, and `just web`,
+  `web-build`, `web-install` and `web-test`. `just test` runs vitest and a
+  production build through `tests/test_web_frontend.py` (required at release).
+- [x] **Port the presence explorer** (p2) [feature]
+  From the 2026-12-03 artifact (scratchpad prototype).
+  - **Overview:** computed warnings, hints and suggestions; prompt x context
+    ranking (composite of stem gain, leakage, presence balanced accuracy and
+    absent fill-in); Billie Jean versions ranked by overlap disagreement; a
+    case x prompt table.
+  - **Timeline:** song; cases or versions; 10/20/30 s context; prompts; layers
+    (presence, clip mean, threshold, target/residual/input RMS, target gain);
+    highlight of misses and false alarms; clip-window and per-prompt threshold
+    sliders; seams; zoom.
+  - **Segments:** select by drag, stats per lane, play input/target/residual,
+    pin.
+  - **Compare:** pinned segments, and context windows on the shared core.
+  - **Help:** every legend item and metric links to the glossary.
+  - **Billie Jean:** the version set is listed in a sources file, not
+    hard-coded.
+  **Done (v0.28.0):** all of the above, plus a narrow-screen layout. Data comes
+  from `harmonic-web build`; audio plays from the original WAVs (inputs from a
+  16-bit cache) instead of the prototype's AAC stacks. Checked in Chromium:
+  every view renders, the four sample audio types load, and byte ranges and
+  path traversal behave.
+- [x] **Write the project wiki** (p2) [docs]
+  Markdown in `docs/wiki/`, rendered in the web app and readable on GitHub:
+  - glossary;
+  - project basics (pipeline, bundles, player, SAM worker);
+  - the science of stem separation (masking and generative separation,
+    prompting, presence detection);
+  - criteria for an accurate target (gain, leakage, fill-in, presence
+    accuracy, consistency, listening);
+  - what makes it hard (spectral overlap, absent targets, context, chunk
+    edges, quiet passages, label rules);
+  - measures that increase accuracy (gating, thresholds, prompts, context,
+    stitching, listening checks).
+  **Done (v0.28.0):** eight pages: index, basics, separation science, accuracy,
+  difficulties, improving accuracy, explorer guide, glossary. Tests check that
+  every cross-link and every glossary anchor used by the explorer's help
+  exists.

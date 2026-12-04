@@ -23,6 +23,7 @@ just render-check
 just catalog-add  # Register the existing Billie Jean bundle once.
 just catalog
 just todo
+just web      # Explorer and wiki on http://127.0.0.1:8765/ (after `just web-install`)
 ```
 
 Long terminal commands show gradient activity bars and elapsed time. Feature
@@ -262,6 +263,37 @@ SemVer version. Future configurable/model stages need parameter/revision keys.
 Listing shows saved references and current path presence; it does not hash files
 or validate bundles. Bulk queues, stage retries, pruning, and a hosted catalog
 remain future work.
+
+## Web interface: explorer and wiki
+
+A local React app (`web/`, built with Vite) shows the separation evidence on this computer and
+a wiki about the project and the science of stem separation (Markdown in `docs/wiki/`, also
+readable on GitHub).
+
+```sh
+just web-install    # once: npm ci in web/ (Node.js 24+ and npm)
+just web            # build the app and the data, then serve http://127.0.0.1:8765/
+just web-test       # vitest only; `just test` also runs it when web/node_modules exists
+```
+
+`harmonic-web build` reads the runs listed in `web/sources.json` (MUSDB18 runs and full-song
+versions; missing runs are skipped). It writes `build/web/data/explorer.json`, an index of
+the WAVs it may serve, and a cache of 16-bit input audio. Nothing under `data/` changes.
+`harmonic-web serve` answers only on 127.0.0.1 by default. It serves the app, the data and the
+indexed WAVs, with byte ranges so playback can seek. From another computer, forward the port:
+`ssh -L 8765:127.0.0.1:8765 HOST`.
+
+The explorer has four views:
+
+- **Overview:** computed warnings and hints; prompt and context ranking; full-song versions
+  ranked by overlap disagreement; and decisions per separation case.
+- **Timeline:** presence, clip mean, threshold, target, residual and input levels, target gain,
+  and decision, reference and gate strips on one time axis. Drag to select a segment, play its
+  input, target or residual, and pin it.
+- **Compare:** pinned segments, and context windows over the same audio.
+- **Wiki:** the pages in `docs/wiki/`.
+
+Thresholds and the clip-mean window can be tuned live; every table follows them.
 
 ## Verify
 

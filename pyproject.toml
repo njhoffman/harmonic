@@ -1,6 +1,6 @@
 [project]
 name = "harmonic-analysis"
-version = "0.27.0"
+version = "0.28.0"
 description = "Offline, sample-aligned audio features for Harmonic"
 requires-python = ">=3.11"
 dependencies = ["numpy>=2.2,<3", "pyarrow>=20,<27"]
@@ -9,6 +9,7 @@ dependencies = ["numpy>=2.2,<3", "pyarrow>=20,<27"]
 harmonic-analyze = "harmonic_analysis.cli:main"
 harmonic-catalog = "harmonic_analysis.catalog:main"
 harmonic-sam = "harmonic_analysis.sam_cli:main"
+harmonic-web = "harmonic_analysis.web:main"
 
 [build-system]
 requires = ["hatchling>=1.27"]

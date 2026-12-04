@@ -5,6 +5,32 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-03
+
+### Added
+
+- Web interface (`web/`, React + Vite), served locally by `just web` on http://127.0.0.1:8765/.
+  It has four views:
+  - **Overview:** warnings, hints and suggestions computed from the data; prompt and context
+    ranking with a composite score; full-song versions ranked by overlap disagreement; and
+    decisions per separation case.
+  - **Timeline:** presence, clip mean, threshold, target, residual and input levels, target
+    gain, and decision, reference and gate strips on one time axis. It has filters for case,
+    context, version, prompt and layer, highlight of misses and false alarms, and live clip
+    window and threshold sliders. Drag to select a segment, zoom, play its input, target or
+    residual, and pin it.
+  - **Compare:** pinned segments, and context windows on the same audio.
+  - **Wiki:** pages rendered from `docs/wiki/`.
+
+  Every legend item has help that links to the glossary.
+- `harmonic-web build` builds the explorer data from the runs in `web/sources.json`, without
+  changing `data/`. `harmonic-web serve` serves the app, the data and only the indexed WAVs on
+  localhost, with byte ranges.
+- Wiki in `docs/wiki/`: project basics, how stem separation works, what makes a target accurate,
+  what makes it hard, measures that increase accuracy, an explorer guide, and a glossary.
+- `just web-install`, `web-build`, `web` and `web-test`. `just test` runs the web tests and a
+  production build when `web/node_modules` exists (required by `just release`).
+
 ## [0.27.0] - 2026-12-03
 
 ### Added
@@ -1021,7 +1047,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.27.0...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.28.0...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1090,3 +1116,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.26.0]: https://github.com/njhoffman/harmonic/tree/v0.26.0
 [0.26.1]: https://github.com/njhoffman/harmonic/tree/v0.26.1
 [0.27.0]: https://github.com/njhoffman/harmonic/tree/v0.27.0
+[0.28.0]: https://github.com/njhoffman/harmonic/tree/v0.28.0

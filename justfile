@@ -148,6 +148,23 @@ tp := if env_var_or_default("HOME", "") != "" { if path_exists(env_var("HOME") /
 test: build
     @{{ if tp == "" { "python3 scripts/run_status.py 'Running tests'" } else { tp } }} {{ quote(python) }} -m unittest discover -s tests -v
 
+# Install the web interface's locked packages (Node.js and npm required).
+web-install:
+    cd web && npm ci
+
+# Build the web app and the explorer data from the local evidence in web/sources.json.
+web-build: sync
+    cd web && npm run build
+    {{ quote(python) }} -m harmonic_analysis.web build --sources web/sources.json --output build/web
+
+# Build and serve the web interface (explorer and wiki) on http://127.0.0.1:PORT/.
+web port="8765": web-build
+    {{ quote(python) }} -m harmonic_analysis.web serve --app web/dist --output build/web --port {{ quote(port) }}
+
+# Run only the web interface's tests (vitest).
+web-test:
+    cd web && npm test
+
 # Validate a bundle and its native decoding without opening audio/video devices.
 inspect bundle=default_bundle: build
     @python3 scripts/run_status.py "Validating analysis bundle" {{ quote(player) }} {{ quote(bundle) }} --inspect
