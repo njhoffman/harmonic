@@ -21,7 +21,8 @@ import numpy as np
 from harmonic_analysis.analysis import analyze, decode_audio
 from harmonic_analysis import sam_chunks, sam_jobs
 from harmonic_analysis.bundle import read_bundle
-from harmonic_analysis.sam_chunks import (TEXT_REVISION, coordinates, load_plan, make_plan, overlap_metrics,
+from harmonic_analysis.sam_chunks import (LEGACY_PRESENCE_BLEND, TEXT_REVISION, coordinates, load_plan, make_plan,
+                                           overlap_metrics, presence_weights, stitch_presence,
                                            stitch_song, validate_plan, validate_song_metadata, validate_song_result, weights)
 from harmonic_analysis.sam_jobs import (PRESENCE_MODEL, PRESENCE_REVISION, digest, load_job, new_directory,
                                         presence_record, presence_values, read_wave, save_pair, write_json)
@@ -577,10 +578,40 @@ with lock(Path(sys.argv[2])):
         self.assertEqual(len(values), 4)  # ceil(7001 / 1920); centers 960, 2880, 4800, 6720
         self.assertEqual(values[0], self.level(0))
         self.assertEqual(values[1], self.level(1600))
-        fade = weights(2000, 400, False, False)[0]  # chunk 3 fades in at its first sample
-        self.assertAlmostEqual(float(values[2]), (1 - fade) * self.level(3200) + fade * self.level(4800), places=6)
-        tail = weights(601, 400, False, True)[320]
-        self.assertAlmostEqual(float(values[3]), (1 - tail) * self.level(4800) + tail * self.level(6400), places=6)
+        self.assertEqual(report['chunking']['presence_blend'], 'midpoint_switch_v1')
+        # Overlap 400 samples: the earlier chunk until 100, a 200-sample ramp, the later chunk from 300.
+        fade = presence_weights(2000, 400, False, False)[0]  # chunk 3's first sample: still the earlier chunk
+        self.assertEqual(fade, 0)
+        self.assertAlmostEqual(float(values[2]), self.level(3200), places=6)
+        tail = presence_weights(601, 400, False, True)[320]
+        self.assertEqual(tail, 1)
+        self.assertAlmostEqual(float(values[3]), self.level(6400), places=6)
+        ramp = presence_weights(2000, 400, False, False)
+        np.testing.assert_array_equal(ramp[-400:], 1 - ramp[:400])  # Complementary with the next chunk's head.
+        self.assertTrue((ramp[:100] == 0).all() and (ramp[300:400] == 1).all() and (np.diff(ramp[:400]) >= 0).all())
+
+        # Songs stitched before the switch record no presence_blend and keep the waveform crossfade.
+        original = merged.read_text()
+        legacy = json.loads(original)
+        del legacy['chunking']['presence_blend']
+        chunks = [json.loads(item['report_json']) for item in legacy['chunking']['chunks']]
+        points = coordinates(7001, 2000, 400)
+        legacy['pairs']['vocals']['presence'] = stitch_presence(chunks, points, 400, 'vocals', 7001, LEGACY_PRESENCE_BLEND)
+        write_json(merged, legacy)
+        old = presence_values(validate_song_result(self.plan_path, merged)['pairs']['vocals']['presence'], 7001)
+        fade = weights(2000, 400, False, False)[0]
+        self.assertAlmostEqual(float(old[2]), (1 - fade) * self.level(3200) + fade * self.level(4800), places=6)
+        for blend in ('half_cosine_complementary_v1', 'cosine_v9'):
+            legacy['chunking']['presence_blend'] = blend
+            write_json(merged, legacy)
+            with self.assertRaisesRegex(ValueError, 'unsupported presence blend'):
+                validate_song_result(self.plan_path, merged)
+        changed = json.loads(json.dumps(legacy))
+        changed['chunking']['presence_blend'] = 'midpoint_switch_v1'
+        with self.assertRaisesRegex(ValueError, 'merged presence differs'):
+            write_json(merged, changed)
+            validate_song_result(self.plan_path, merged)
+        merged.write_text(original)
 
         changed = json.loads(merged.read_text())
         changed['pairs']['vocals']['presence'] = presence_record(np.zeros(4), 7001)
@@ -618,6 +649,17 @@ with lock(Path(sys.argv[2])):
         self.assertAlmostEqual(data['source_features'][0]['presence'],38400/96000,places=6)
         retained=bundle.parent/'sam-report.json'
         report=json.loads(retained.read_text())
+        self.assertEqual(report['chunking']['presence_blend'],'midpoint_switch_v1')
+        unknown=json.loads(json.dumps(report))
+        unknown['chunking']['presence_blend']='cosine_v9'
+        write_json(retained,unknown)
+        bundle_manifest=json.loads(bundle.read_text())
+        bundle_manifest['separation']['sha256']=digest(retained)
+        write_json(bundle,bundle_manifest)
+        with self.assertRaisesRegex(ValueError,'unsupported presence blend'):
+            read_bundle(bundle,digest(audio))
+        rejected=subprocess.run([str(PLAYER),str(bundle),'--inspect'],capture_output=True,text=True,timeout=20)
+        self.assertIn('unsupported full-song overlap policy',rejected.stderr)
         item=report['chunking']['chunks'][1]
         child=json.loads(item['report_json'])
         child['presence_model']['files_sha256']['config.json']='3'*64

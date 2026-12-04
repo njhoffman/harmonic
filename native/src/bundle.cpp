@@ -303,6 +303,7 @@ Bundle load_bundle(const std::filesystem::path& path, const std::filesystem::pat
             const int chunk = chunking["chunk_samples"].asInt(), overlap = chunking["overlap_samples"].asInt();
             require(chunk > 0 && chunk <= 30 * sample_rate && overlap > 0 && overlap < chunk / 2.0 &&
                     chunking["blend"].asString() == "half_cosine_complementary_v1" &&
+                    (!chunking.isMember("presence_blend") || chunking["presence_blend"].asString() == "midpoint_switch_v1") &&
                     chunking["plan_sha256"] == report["job_sha256"] && chunking["chunks"].isArray(),
                     "unsupported full-song overlap policy");
             std::int64_t expected_start = 0;

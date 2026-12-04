@@ -197,8 +197,15 @@ report's `presence_model` carries the ID, revision, frame size, and file
 hashes. The probabilities only measure presence: separation stays unanchored
 (`predict_spans` is false), because anchoring did not reduce fill-in (see the
 span-predictor study below). No threshold is applied. Full-song stitching
-blends chunk probabilities onto the song's 40 ms grid with the same
-complementary crossfade used for the audio. Validation recomputes that blend
+blends chunk probabilities onto the song's 40 ms grid. Since v0.26.0 it uses
+`midpoint_switch_v1` (recorded as `chunking.presence_blend`). Each overlap
+takes the earlier chunk for its first half and the later chunk for its second
+half, with a 0.2 s linear crossfade at the midpoint. Presence is unreliable in
+a job's outer seconds: on the wide MUSDB18 run, `singing voice` missed 27% of
+present first-second windows and 12% of last-second ones, against 5-7%
+elsewhere. With the switch, neither chunk's edge second contributes. Songs
+stitched earlier have no `presence_blend` and keep the audio crossfade, which
+validation still accepts for them. Validation recomputes the recorded blend
 from the retained chunk reports. Results from older workers carry no presence
 data. They stay valid, with presence unknown rather than absent. A song whose
 chunks mix measured and unmeasured reports is rejected.

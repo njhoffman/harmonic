@@ -22,6 +22,15 @@ from .terminal import Progress
 PLAN_KIND = "harmonic.sam-audio-song-job.v1"
 RESULT_KIND = "harmonic.sam-audio-song-result.v1"
 BLEND = "half_cosine_complementary_v1"
+# Presence blend across chunk overlaps. A job's first second misses 27% of present
+# `singing voice` windows and its last second 12%, against 5-7% elsewhere (wide MUSDB18
+# run). midpoint_switch_v1 takes the earlier chunk for the first half of each overlap and
+# the later chunk for the second half, with a short linear crossfade at the midpoint, so
+# neither chunk's edge second contributes. Songs stitched before it record no
+# presence_blend and use the waveform crossfade (LEGACY_PRESENCE_BLEND).
+PRESENCE_BLEND = "midpoint_switch_v1"
+LEGACY_PRESENCE_BLEND = BLEND
+PRESENCE_SWITCH_SAMPLES = 9600  # 0.2 s crossfade centered on the overlap midpoint.
 TEXT_REVISION = "a9723ea7f1b39c1eae772870f3b547bf6ef7e6c1"
 # Context policy (owner listening, 2026-12-03): 20 s chunks gave the most consistent
 # full-song vocal and residual on Billie Jean; 10 s chunks switched bleed more often.
@@ -195,9 +204,24 @@ def overlap_metrics(left: np.ndarray, right: np.ndarray) -> dict:
             "midpoint_hard_splice_step": float(abs(b[middle] - a[max(0, middle - 1)]))}
 
 
+def presence_weights(count: int, overlap: int, first: bool, last: bool) -> np.ndarray:
+    """Complementary chunk weights for presence that switch at each overlap's midpoint."""
+    width = max(1, min(PRESENCE_SWITCH_SAMPLES, overlap // 2))
+    ramp = np.clip((np.arange(overlap) + 0.5 - (overlap - width) / 2) / width, 0.0, 1.0)
+    result = np.ones(count, dtype=np.float64)
+    if not first:
+        result[:overlap] = ramp
+    if not last:
+        result[-overlap:] = 1 - ramp
+    return result
+
+
 def stitch_presence(children: list[dict], points: list[tuple[int, int]], overlap: int, name: str,
-                    count: int) -> dict | None:
-    """Blend chunk presence onto the song's 40 ms grid with the waveform crossfade weights.
+                    count: int, blend: str = PRESENCE_BLEND) -> dict | None:
+    """Blend chunk presence onto the song's 40 ms grid.
+
+    `blend` is PRESENCE_BLEND (midpoint switch) or LEGACY_PRESENCE_BLEND (the
+    waveform crossfade weights, for songs stitched before the switch).
 
     Each song frame takes the chunk-local frames containing its center sample, so
     chunk starts need not align to the presence grid. Returns None when no chunk
@@ -214,7 +238,12 @@ def stitch_presence(children: list[dict], points: list[tuple[int, int]], overlap
     total, weight = np.zeros(frames), np.zeros(frames)
     for index, ((start, n), child) in enumerate(zip(points, children, strict=True)):
         values = presence_values(child["pairs"][name]["presence"], n).astype(np.float64)
-        fade = weights(n, overlap, index == 0, index == len(points) - 1)
+        if blend == PRESENCE_BLEND:
+            fade = presence_weights(n, overlap, index == 0, index == len(points) - 1)
+        elif blend == LEGACY_PRESENCE_BLEND:
+            fade = weights(n, overlap, index == 0, index == len(points) - 1)
+        else:
+            raise ValueError(f"unsupported presence blend {blend!r}")
         inside = (centers >= start) & (centers < start + n)
         local = centers[inside] - start
         total[inside] += fade[local] * values[local // PRESENCE_FRAME_SAMPLES]
@@ -288,9 +317,13 @@ def validate_song_metadata(report: dict) -> list[dict]:
                             or not all(valid_level(record.get(key)) for key in ("rms", "peak"))):
                         raise ValueError("invalid retained chunk waveform provenance")
             reports.append(child)
+        blend = chunking.get("presence_blend", LEGACY_PRESENCE_BLEND)
+        if blend not in (PRESENCE_BLEND, LEGACY_PRESENCE_BLEND) or ("presence_blend" in chunking and blend != PRESENCE_BLEND):
+            raise ValueError("unsupported presence blend")
         if validate_presence(report, report["sample_count"]):
             for name, pair in report["pairs"].items():
-                expected = stitch_presence(reports, points, chunking["overlap_samples"], name, report["sample_count"])
+                expected = stitch_presence(reports, points, chunking["overlap_samples"], name, report["sample_count"],
+                                           blend)
                 if expected is None or expected["sha256"] != pair["presence"]["sha256"]:
                     raise ValueError("merged presence differs from the retained chunk measurements")
         elif any(child.get("presence_model") is not None for child in reports):
@@ -331,7 +364,7 @@ def stitch_song(plan_file: Path, results: Path, output: Path) -> Path:
                   alignment="source_sample_coordinates_preserved; no_chunk_shift_or_gain_correction",
                   runtime_scope="first_chunk; all runtimes retained in chunking.chunks",
                   stitcher_code_sha256=digest(Path(__file__)),
-                  chunking={"blend": BLEND, "chunk_samples": plan["chunk_samples"],
+                  chunking={"blend": BLEND, "presence_blend": PRESENCE_BLEND, "chunk_samples": plan["chunk_samples"],
                             "overlap_samples": plan["overlap_samples"], "plan_sha256": plan_hash,
                             "chunks": entries}, boundaries=[])
     count = len(mono)

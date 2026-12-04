@@ -5,6 +5,18 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-03
+
+### Changed
+
+- Full-song presence is now blended with `midpoint_switch_v1`, recorded as
+  `chunking.presence_blend` in the song result. Each overlap takes the earlier
+  chunk's presence for its first half and the later chunk's for its second half,
+  with a 0.2 s crossfade, so neither chunk's unreliable edge second contributes.
+  On MUSDB18, `singing voice` missed 27% of first-second and 12% of last-second
+  windows, against 5-7% elsewhere. Songs stitched before this release carry no
+  `presence_blend` and still validate with the audio crossfade.
+
 ## [0.25.0] - 2026-12-03
 
 ### Added
@@ -972,7 +984,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.26.0...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1038,3 +1050,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.23.1]: https://github.com/njhoffman/harmonic/tree/v0.23.1
 [0.24.0]: https://github.com/njhoffman/harmonic/tree/v0.24.0
 [0.25.0]: https://github.com/njhoffman/harmonic/tree/v0.25.0
+[0.26.0]: https://github.com/njhoffman/harmonic/tree/v0.26.0

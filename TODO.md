@@ -224,13 +224,23 @@ Local evidence is ignored by Git. See the
   alternative presence prompts ("bass", "bass line", "electric bass", "low bass
   notes") on the wide run's no-bass and mix jobs (presence only, no separation)
   and compare AUC and absent recall with `just sam-musdb-analyze`. Needs the GPU host.
-- [ ] **Keep chunk-edge presence out of stitched songs** (p2) [feature]
+- [x] **Keep chunk-edge presence out of stitched songs** (p2) [feature]
   `singing voice` presence misses 27% of first-second vocal windows of a job
   against 7% inside (wide run, 2026-12-03). `stitch_presence` in `sam_chunks.py`
   blends the 2 s overlap with the waveform crossfade, so each chunk's weak
   first second still contributes. Weight presence toward the chunk interior
   (or take the earlier chunk across the first second of the overlap), and
   measure the first-second gap on full-song runs.
+  **Done (v0.26.0):** a job's last second is weak too (12% `singing voice`
+  misses against 5-7% in the second and second-to-last seconds and inside;
+  drums flat; bass false alarms rise to 42-44% in the last two seconds). New
+  stitches record `presence_blend: midpoint_switch_v1`: earlier chunk for the
+  overlap's first half, later chunk for the second, 0.2 s linear crossfade.
+  Earlier songs (no field) keep validating with the audio crossfade. Effect
+  on Billie Jean, recomputed from retained chunk reports: 20s/2s changes at
+  most 0.12 and flips 5 frames across 0.36 (54 s, 199 s), and the gate opens one
+  frame fewer. 10s/2s changes at most 0.25 and flips 32 frames. Ground truth
+  needs stems, so the MUSDB first/last-second rates are the evidence.
 - [x] **Validate instrument-level timing and relative gain** (p1) [test]
   Adapter preservation is verified, but model timing/gain against recognizable
   transients still needs review. Excerpt target-plus-residual lag measured zero
