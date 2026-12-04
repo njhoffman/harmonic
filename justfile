@@ -142,7 +142,7 @@ play-preset preset bundle=default_bundle view="combined": build
 
 # ~/.shell's test-progress shows the run live and keeps it (~/.local/state/test-progress);
 # without it, the plain runner
-tp := if path_exists(env_var("HOME") / ".shell/scripts/test-progress") == "true" { env_var("HOME") / ".shell/scripts/test-progress run --" } else { "" }
+tp := if env_var_or_default("HOME", "") != "" { if path_exists(env_var("HOME") / ".shell/scripts/test-progress") == "true" { env_var("HOME") / ".shell/scripts/test-progress run --" } else { "" } } else { "" }
 
 # Build and run all Python and native integration tests.
 test: build

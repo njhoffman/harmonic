@@ -66,3 +66,18 @@ class ReleaseNotesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class JustfileEnvironmentTests(unittest.TestCase):
+    def test_justfile_loads_without_home(self):
+        """GPU bootstraps (cloud-init) run without HOME; `just sam-sync` must still load."""
+        import os
+        import shutil
+        just = shutil.which("just")
+        if just is None:
+            self.skipTest("just is not installed")
+        env = {k: v for k, v in os.environ.items() if k != "HOME"}
+        result = subprocess.run([just, "--justfile", str(ROOT / "justfile"), "--evaluate", "tp"],
+                                cwd=ROOT, env=env, capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "")

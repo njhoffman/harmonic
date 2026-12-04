@@ -5,6 +5,20 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.26.1] - 2026-12-03
+
+### Fixed
+
+- The justfile loads when `HOME` is unset. Since 0.22.8 it read `HOME` at load time
+  to find test-progress, so every recipe, including `just sam-sync`, failed under
+  cloud-init on the GPU host. That stopped the 2026-12-03 Blackwell run before
+  inference; the instance was cleaned up after about 4 minutes.
+
+### Validation
+
+- Recorded the chunk-to-chunk bleed measurement for Billie Jean in TODO.md (overlap
+  disagreement in the target's band shares: 20s/2s bass median 0.10, 10s/2s 0.14).
+
 ## [0.26.0] - 2026-12-03
 
 ### Changed
@@ -984,7 +998,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.26.0...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.26.1...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1051,3 +1065,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.24.0]: https://github.com/njhoffman/harmonic/tree/v0.24.0
 [0.25.0]: https://github.com/njhoffman/harmonic/tree/v0.25.0
 [0.26.0]: https://github.com/njhoffman/harmonic/tree/v0.26.0
+[0.26.1]: https://github.com/njhoffman/harmonic/tree/v0.26.1

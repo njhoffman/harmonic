@@ -172,6 +172,18 @@ Local evidence is ignored by Git. See the
   bass-band share step at 126 s falls on a seam. Measure each chunk's band
   shares on the stitched song, and test whether a longer overlap or longer
   chunks reduce the steps.
+  **Measured (2026-12-03, local, no stems needed):** in each 2 s overlap, two
+  neighbouring chunks separated the same audio, so their disagreement there
+  measures chunk-to-chunk inconsistency directly. Disagreement is the
+  difference in target share of the mix's band energy. For 20s/2s, bass
+  30-150 Hz has median 0.10, p90 0.18, max 0.57 (at 18 s, inside the gated
+  intro; next are 0.19 at 126 s, the owner's 2:10 bass step, and 0.17 at 90 s).
+  Low-mid has median 0.10, p90 0.29. 10s/2s is clearly worse on bass (median
+  0.14, p90 0.45), which matches the owner hearing more switching. Outside the
+  gated intro, 20s/2s steps are modest but audible. **Next (GPU, needs
+  approval):** run Billie Jean `singing voice` at 20s/4s and 30s/4s (about 12
+  instance-minutes each, as the 2x2 run) and compare overlap disagreement
+  and owner listening.
 - [x] **Build a reference-based vocal benchmark** (p1) [test]
   Prepare mixture, vocal-only, and accompaniment-only jobs from aligned
   stems. Validate job and result identity, score reference contributions,
