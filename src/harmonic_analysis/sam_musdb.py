@@ -26,8 +26,8 @@ import zipfile
 import numpy as np
 
 from .sam_benchmark import _gains
-from .sam_jobs import (SAMPLE_RATE, digest, load_job, new_directory, presence_values, read_wave, save_job,
-                       validate_presence, validate_result, write_json)
+from .sam_jobs import (SAMPLE_RATE, digest, load_job, new_directory, presence_values, read_wave, refuse_existing,
+                       save_job, validate_presence, validate_result, write_json)
 
 MANIFEST_KIND = "harmonic.musdb-run.v1"
 SCORE_KIND = "harmonic.musdb-benchmark.v1"
@@ -280,6 +280,7 @@ def summary_row(entry: dict) -> dict:
 
 def score(run: Path, results: Path, output: Path) -> dict:
     """Score every job in a run; write <job>.json and summary.json into a new directory."""
+    refuse_existing(output)
     manifest = load_manifest(run)
     scores, summary, cache = {}, {"absent_limit": ABSENT_LIMIT, "jobs": {}}, {}
     for job_name, meta in sorted(manifest["jobs"].items()):

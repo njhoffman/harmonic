@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from .analysis import decode_audio, sha256_file
-from .sam_jobs import (DEFAULT_TARGETS, SAMPLE_RATE, digest, load_job, new_directory, read_wave,
+from .sam_jobs import (DEFAULT_TARGETS, SAMPLE_RATE, digest, load_job, new_directory, read_wave, refuse_existing,
                        save_job, validate_result)
 
 CASES = ("mix", "vocal-only", "accompaniment-only")
@@ -35,6 +35,7 @@ def prepare_cases(vocal: Path, accompaniment: Path, output: Path, *, start: floa
                   prompt: str = DEFAULT_TARGETS["vocals"]) -> Path:
     if not math.isfinite(start) or not math.isfinite(duration) or start < 0 or not 0 < duration <= 30:
         raise ValueError("Require a nonnegative start and duration of up to 30 seconds")
+    refuse_existing(output)
     vocals, backing = _stems(vocal, accompaniment)
     first, count = round(start * SAMPLE_RATE), round(duration * SAMPLE_RATE)
     if count < 1 or first + count > len(vocals):

@@ -276,6 +276,9 @@ just web            # build the app and the data, then serve http://127.0.0.1:88
 just web-test       # vitest only; `just test` also runs it when web/node_modules exists
 ```
 
+`just release` and CI set `HARMONIC_REQUIRE_INTEGRATION=1`, so there the web suite is required:
+run `just web-install` first or the release stops.
+
 `harmonic-web build` reads the runs listed in `web/sources.json` (MUSDB18 runs and full-song
 versions; missing runs are skipped). It writes `build/web/data/explorer.json`, an index of
 the WAVs it may serve, and a cache of 16-bit input audio. Nothing under `data/` changes.

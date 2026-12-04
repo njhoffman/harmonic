@@ -51,6 +51,18 @@ jobs:
         with:
           just-version: "1.59.0"
 
+      # tests/test_web_frontend.py is a required integration: with
+      # HARMONIC_REQUIRE_INTEGRATION=1 it fails unless web/node_modules exists.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install web packages
+        run: npm ci
+        working-directory: web
+
       - name: Check version consistency
         run: python3 scripts/version.py check
 

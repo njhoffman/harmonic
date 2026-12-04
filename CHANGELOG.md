@@ -5,6 +5,20 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.28.2] - 2026-12-03
+
+### Fixed
+
+- `harmonic-sam score-musdb`, `harmonic-sam stitch` and the vocal benchmark preparation refuse
+  an existing output directory before scoring, validating chunks or decoding stems, instead of
+  after all that work.
+- CI installs the web interface's packages, which the web tests require when integrations are
+  required (`HARMONIC_REQUIRE_INTEGRATION=1`).
+
+### Changed
+
+- The MUSDB scoring tests run in about half the time.
+
 ## [0.28.1] - 2026-12-03
 
 ### Changed
@@ -1055,7 +1069,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.28.1...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.28.2...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1126,3 +1140,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.27.0]: https://github.com/njhoffman/harmonic/tree/v0.27.0
 [0.28.0]: https://github.com/njhoffman/harmonic/tree/v0.28.0
 [0.28.1]: https://github.com/njhoffman/harmonic/tree/v0.28.1
+[0.28.2]: https://github.com/njhoffman/harmonic/tree/v0.28.2

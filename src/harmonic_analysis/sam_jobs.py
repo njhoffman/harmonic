@@ -47,11 +47,17 @@ def write_json(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value, indent=2, allow_nan=False) + "\n")
 
 
-@contextmanager
-def new_directory(output: Path):
+def refuse_existing(output: Path) -> None:
+    """Fail before expensive work; new_directory repeats the check when it creates the output."""
     output = output.resolve()
     if output.exists():
         raise ValueError(f"Output already exists: {output}; choose a new directory")
+
+
+@contextmanager
+def new_directory(output: Path):
+    output = output.resolve()
+    refuse_existing(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = Path(tempfile.mkdtemp(prefix=f".{output.name}-", dir=output.parent))
     try:

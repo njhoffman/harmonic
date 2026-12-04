@@ -15,7 +15,7 @@ import numpy as np
 from . import __version__
 from .sam_jobs import (DEFAULT_TARGETS, MODEL, MODEL_REVISION, PRESENCE_FRAME_SAMPLES, SOURCE_REVISION,
                        SAMPLE_RATE, SETTINGS, check_targets, digest, load_job, new_directory, presence_frames,
-                       presence_record, presence_values, read_wave, save_job, save_pair, validate_pairs,
+                       presence_record, presence_values, read_wave, refuse_existing, save_job, save_pair, validate_pairs,
                        validate_presence, validate_result, write_json)
 from .terminal import Progress
 
@@ -393,6 +393,7 @@ def validate_song_metadata(report: dict) -> list[dict]:
 
 
 def stitch_song(plan_file: Path, results: Path, output: Path) -> Path:
+    refuse_existing(output)
     plan_file = plan_path(plan_file)
     plan_hash = digest(plan_file)
     plan, mono = _read_plan(plan_file, materialize=True, mono=True)

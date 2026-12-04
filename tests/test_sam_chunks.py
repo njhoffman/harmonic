@@ -205,6 +205,9 @@ class SongChunkTests(unittest.TestCase):
         self.assertEqual(again.returncode, 1)
         self.assertIn('Output already exists', again.stderr)
         self.assertNotIn('Traceback', again.stderr)
+        # Refused before any chunk is read: a missing results directory is never reached.
+        with self.assertRaisesRegex(ValueError, 'Output already exists'):
+            stitch_song(self.plan_path, self.root/'no-such-results', merged)
 
     @requires(shutil.which('ffmpeg'), 'Install FFmpeg')
     def test_prepare_song_defaults_to_singing_voice_in_20s_chunks_with_2s_overlap(self):

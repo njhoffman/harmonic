@@ -196,6 +196,13 @@ class CenteredScoringTests(unittest.TestCase):
                     prepare_cases(Path("v.wav"), Path("a.wav"), self.root / "window", start=start, duration=duration)
         self.assertFalse((self.root / "unequal").exists() or (self.root / "window").exists())
 
+    def test_an_existing_output_is_refused_before_decoding(self):
+        (self.root / "taken").mkdir()
+        with patch("harmonic_analysis.sam_benchmark.decode_audio") as decode:
+            with self.assertRaisesRegex(ValueError, "already exists"):
+                prepare_cases(Path("v.wav"), Path("a.wav"), self.root / "taken", start=0, duration=0.1)
+        decode.assert_not_called()
+
     def test_jobs_without_stem_provenance_still_score(self):
         backing = np.where(np.arange(9600) % 4 < 2, 0.125, -0.125).astype("<f4")
         self.prepare(self.voice, backing)

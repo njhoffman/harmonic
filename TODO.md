@@ -5,7 +5,7 @@ and [PLAN.md](PLAN.md) for architecture. Check off only verified work and update
 this file with each approved change. Historical release details are in
 [CHANGELOG.md](CHANGELOG.md).
 
-Reviewed: 2026-11-26
+Reviewed: 2026-12-03
 
 - **P1 `(p1)`**: next quality gates and validation that unblock the SAM milestone.
 - **P2 `(p2)`**: reliability, local improvements, and later integration work.
@@ -589,11 +589,26 @@ Local evidence is ignored by Git. See the
   **Done (v0.23.0):** `sam_musdb.analyze` with `analyze-musdb` and
   `just sam-musdb-analyze`. On the wide run it reproduces `analysis.json` exactly
   (archive sha256 unchanged); presence records are validated against provenance and checksums.
-- [ ] **Shorten the MUSDB scoring tests** (p3) [test]
+- [x] **Shorten the MUSDB scoring tests** (p3) [test]
   `tests/test_sam_musdb.py` takes about 75-90 s of the 134 s suite: scoring a
   fixed 20 s case costs about 3.5 s (window lstsq and 2M-point FFTs). Allow a
   shorter core for synthetic tests (a module-level length the tests override)
   or score fewer targets per job, keeping one full-length case.
+  **Done (v0.28.2):** 19 of ScoreTests' 43 s were one refusal test: `score()`
+  scored every job before refusing an existing output. It now refuses first
+  (as do `stitch_song` and `prepare_cases`), and ScoreTests takes about 20 s.
+  A shorter synthetic core was not needed.
+- [ ] **Halve the cross-correlation FFT in MUSDB scoring** (p3) [perf]
+  `sam_musdb.best_lag` pads to the next power of two above `2 * len`
+  (2^21 points for 20 s), but lags are limited to `MAX_LAG`, so
+  `len + MAX_LAG` (2^20) gives the same correlation. About 1 s of a 2.9 s
+  job score. Scores change only at rounding level; re-check the archived
+  wide-run scores still reproduce before switching.
+- [x] **Install the web packages in CI** (p2) [bug]
+  v0.28.0 made `tests/test_web_frontend.py` a required integration, and CI
+  sets `HARMONIC_REQUIRE_INTEGRATION=1` without `npm ci`, so its next run
+  would fail. **Done (v0.28.2):** CI sets up Node 24 and runs `npm ci` in
+  `web/`; README notes that release and CI require the web packages.
 - [x] **Add CI for the Python tests and native build** (p3) [chore]
   No `.github/` workflows exist; only a local `just release` runs the suite.
   A minimal workflow with ffmpeg installed and projectM optional would catch

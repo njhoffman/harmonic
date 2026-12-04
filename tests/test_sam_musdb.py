@@ -253,6 +253,9 @@ class ScoreTests(unittest.TestCase):
     def test_scores_go_to_a_new_directory(self):
         with self.assertRaisesRegex(ValueError, "already exists"):
             musdb.score(self.run_dir, self.results, self.root / "scores")
+        # Refused before scoring: missing results are never read.
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            musdb.score(self.run_dir, self.root / "no-such-results", self.root / "scores")
         lines = musdb.summary_lines(self.summary)
         self.assertIn("test-artist-song-mix", lines)
 
