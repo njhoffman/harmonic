@@ -279,7 +279,10 @@ Local evidence is ignored by Git. See the
   0.34 and `low bass notes` in 16-19% at 0.46, 7-15% at 0.60
   (workers/sam_audio/README.md). Before deciding, check by ear: Black Bloc 178 s
   and Triviul - Dorothy 6 s (bass missed), North To Alaska 86 s (fires, no bass
-  stem).
+  stem). **Owner listening pending:** `data/aws-gpu/train-bass/listening/`
+  (`review.m3u`, 12 sets of 10 s: 4 misses, 4 false alarms, 4 where only
+  `bass guitar playing` fires; each plays input, the bass or other stem, both
+  targets and the `low bass notes` residual).
 - [x] **Keep chunk-edge presence out of stitched songs** (p2) [feature]
   `singing voice` presence misses 27% of first-second vocal windows of a job
   against 7% inside (wide run, 2026-12-03). `stitch_presence` in `sam_chunks.py`

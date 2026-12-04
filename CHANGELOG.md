@@ -5,6 +5,15 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.30.2] - 2026-12-04
+
+### Changed
+
+- TODO points the bass prompt decision at a new listening packet: 12 ten-second MUSDB18 train
+  windows covering 4 misses, 4 false alarms, and 4 windows where only `bass guitar playing` fires.
+  Each plays the input, the isolated bass or other stem, both prompts' targets and the
+  `low bass notes` residual.
+
 ## [0.30.1] - 2026-12-04
 
 ### Changed
@@ -1110,7 +1119,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.30.1...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.30.2...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1186,3 +1195,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.29.1]: https://github.com/njhoffman/harmonic/tree/v0.29.1
 [0.30.0]: https://github.com/njhoffman/harmonic/tree/v0.30.0
 [0.30.1]: https://github.com/njhoffman/harmonic/tree/v0.30.1
+[0.30.2]: https://github.com/njhoffman/harmonic/tree/v0.30.2
