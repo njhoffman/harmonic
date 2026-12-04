@@ -3,8 +3,9 @@
 `build` reads local evidence (MUSDB18 runs, full-song versions) listed in a sources file
 and writes `explorer.json` plus an audio index under the output directory. It never
 modifies anything under `data/`; derived input audio is cached under the output directory.
-`serve` serves the built React app, the explorer data and the indexed WAVs on localhost,
-with HTTP Range so the browser can seek. Only files named in the audio index are served.
+`serve` serves the built React app, the explorer data and the indexed WAVs (localhost by
+default; `--host 0.0.0.0` for the LAN), with HTTP Range so the browser can seek. Only files
+named in the audio index are served.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ import json
 import math
 from pathlib import Path
 import re
+import socket
 import sys
 import wave
 
@@ -299,6 +301,26 @@ def make_server(app: Path, output: Path, host: str = "127.0.0.1", port: int = 88
     return ThreadingHTTPServer((host, port), partial(Handler, app=app.resolve(), output=output.resolve()))
 
 
+def lan_address() -> str | None:
+    """This computer's address on its default route, or None when it has none (nothing is sent)."""
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        probe.connect(("192.0.2.1", 9))  # TEST-NET-1: selects a route without sending a packet
+        address = probe.getsockname()[0]
+    except OSError:
+        return None
+    finally:
+        probe.close()
+    return None if address.startswith("127.") or address == "0.0.0.0" else address
+
+
+def server_urls(host: str, port: int, lan: str | None = None) -> list[str]:
+    """URLs to open for a server bound to host: wildcard binds list localhost and the LAN address."""
+    if host in ("0.0.0.0", "", "::"):
+        return [f"http://127.0.0.1:{port}/"] + ([f"http://{lan}:{port}/"] if lan else [])
+    return [f"http://[{host}]:{port}/" if ":" in host else f"http://{host}:{port}/"]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="harmonic-web", description=__doc__.splitlines()[0])
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -306,10 +328,10 @@ def main() -> int:
     build_cmd = commands.add_parser("build", help="Build explorer data from local evidence")
     build_cmd.add_argument("--sources", type=Path, default=Path("web/sources.json"))
     build_cmd.add_argument("--output", type=Path, default=Path("build/web"))
-    serve_cmd = commands.add_parser("serve", help="Serve the web interface on localhost")
+    serve_cmd = commands.add_parser("serve", help="Serve the web interface (localhost unless --host is given)")
     serve_cmd.add_argument("--app", type=Path, default=Path("web/dist"), help="Built React app (npm run build)")
     serve_cmd.add_argument("--output", type=Path, default=Path("build/web"), help="harmonic-web build output")
-    serve_cmd.add_argument("--host", default="127.0.0.1")
+    serve_cmd.add_argument("--host", default="127.0.0.1", help="Bind address; 0.0.0.0 serves the LAN")
     serve_cmd.add_argument("--port", type=int, default=8888, help="Port on the host (default: 8888)")
     arguments = parser.parse_args()
     try:
@@ -321,9 +343,13 @@ def main() -> int:
         if not (arguments.output / "data" / "explorer.json").exists():
             print(f"🟡 No explorer data in {arguments.output}; the wiki works, the explorer will be empty", file=sys.stderr)
         server = make_server(arguments.app, arguments.output, arguments.host, arguments.port)
-        print(f"🟢 Harmonic web interface on http://{arguments.host}:{arguments.port}/ (Ctrl-C to stop)")
+        port = server.server_address[1]
+        urls = server_urls(arguments.host, port, lan_address() if arguments.host in ("0.0.0.0", "", "::") else None)
+        print(f"🟢 Harmonic web interface on {urls[0]} (Ctrl-C to stop)")
+        for url in urls[1:]:
+            print(f"   On the LAN: {url} (no authentication: anyone on this network can open it)")
         if arguments.host == "127.0.0.1":
-            print(f"   From another computer: ssh -L {arguments.port}:127.0.0.1:{arguments.port} <this host>")
+            print(f"   From another computer: just web host=0.0.0.0, or ssh -L {port}:127.0.0.1:{port} <this host>")
         try:
             server.serve_forever()
         except KeyboardInterrupt:

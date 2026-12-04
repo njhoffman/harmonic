@@ -5,6 +5,16 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-03
+
+### Changed
+
+- `just web` now serves on the LAN (binds 0.0.0.0) and prints the URL other computers can
+  open; `just web host=127.0.0.1` keeps it on this computer. The server has no
+  authentication, so use the local form on untrusted networks.
+- `harmonic-web serve` prints usable URLs for wildcard binds (localhost and the LAN address)
+  instead of `http://0.0.0.0:PORT/`; its own default stays 127.0.0.1.
+
 ## [0.29.1] - 2026-12-03
 
 ### Changed
@@ -1087,7 +1097,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.29.1...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.30.0...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1161,3 +1171,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.28.2]: https://github.com/njhoffman/harmonic/tree/v0.28.2
 [0.29.0]: https://github.com/njhoffman/harmonic/tree/v0.29.0
 [0.29.1]: https://github.com/njhoffman/harmonic/tree/v0.29.1
+[0.30.0]: https://github.com/njhoffman/harmonic/tree/v0.30.0

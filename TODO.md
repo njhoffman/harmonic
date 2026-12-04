@@ -560,6 +560,14 @@ Local evidence is ignored by Git. See the
   Verify Ctrl-Y/Alt-Y with `~/.shell/scripts/clip/pushclip.sh` here and provide a
   supported fallback elsewhere. Interactive prompt pasting awaits owner use;
   do not submit copied text to another pane.
+- [x] **Serve the web interface on the LAN** (p2) [feature]
+  `just web` binds 0.0.0.0 and prints the LAN URL; `host=127.0.0.1` keeps it
+  local. `harmonic-web serve` itself still defaults to 127.0.0.1.
+- [ ] **Optional access token for LAN web serving** (p3) [feature]
+  `harmonic-web serve` has no authentication, so on the LAN anyone on the
+  network can read the explorer data and the indexed recordings. Add an
+  optional `--token` (query parameter once, then a cookie) in
+  `src/harmonic_analysis/web.py` if the server is used on shared networks.
 
 ## Later milestones (P3)
 

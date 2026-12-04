@@ -23,7 +23,7 @@ just render-check
 just catalog-add  # Register the existing Billie Jean bundle once.
 just catalog
 just todo
-just web      # Explorer and wiki on http://127.0.0.1:8888/ (after `just web-install`)
+just web      # Explorer and wiki on port 8888, open to the LAN (after `just web-install`)
 ```
 
 Long terminal commands show gradient activity bars and elapsed time. Feature
@@ -272,7 +272,8 @@ readable on GitHub).
 
 ```sh
 just web-install    # once: npm ci in web/ (Node.js 24+ and npm)
-just web            # build the app and the data, then serve http://127.0.0.1:8888/
+just web            # build the app and the data, then serve port 8888 on the LAN
+just web host=127.0.0.1   # this computer only
 just web-test       # vitest only; `just test` also runs it when web/node_modules exists
 ```
 
@@ -282,9 +283,11 @@ run `just web-install` first or the release stops.
 `harmonic-web build` reads the runs listed in `web/sources.json` (MUSDB18 runs and full-song
 versions; missing runs are skipped). It writes `build/web/data/explorer.json`, an index of
 the WAVs it may serve, and a cache of 16-bit input audio. Nothing under `data/` changes.
-`harmonic-web serve` answers only on 127.0.0.1 by default. It serves the app, the data and the
-indexed WAVs, with byte ranges so playback can seek. From another computer, forward the port:
-`ssh -L 8888:127.0.0.1:8888 HOST`.
+`harmonic-web serve` answers only on 127.0.0.1 by default; `just web` passes `--host 0.0.0.0`
+so other computers on the LAN can open it, and prints the LAN URL. It serves the app, the data
+and the indexed WAVs, with byte ranges so playback can seek, read-only and without
+authentication: use `just web host=127.0.0.1` on an untrusted network, and forward the port
+(`ssh -L 8888:127.0.0.1:8888 HOST`) for remote access.
 
 The explorer has four views:
 

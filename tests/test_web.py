@@ -11,7 +11,7 @@ import numpy as np
 
 from support import requires
 from harmonic_analysis.sam_jobs import presence_record, save_pair
-from harmonic_analysis.web import AudioIndex, build, make_server, second_db, second_means
+from harmonic_analysis.web import AudioIndex, build, lan_address, make_server, second_db, second_means, server_urls
 
 SR = 48000
 
@@ -170,6 +170,40 @@ class ServerTests(unittest.TestCase):
         for path in ("/../private.txt", "/%2e%2e/private.txt", "/assets/../../private.txt"):
             response, body = self.get(path)
             self.assertNotIn(b"not served", body, path)
+
+
+class ServerUrlTests(unittest.TestCase):
+    def test_wildcard_bind_lists_localhost_and_lan(self):
+        self.assertEqual(server_urls("0.0.0.0", 8765, "192.168.1.20"),
+                         ["http://127.0.0.1:8765/", "http://192.168.1.20:8765/"])
+        self.assertEqual(server_urls("::", 80, "10.0.0.5"), ["http://127.0.0.1:80/", "http://10.0.0.5:80/"])
+
+    def test_wildcard_bind_without_lan_route_lists_localhost(self):
+        self.assertEqual(server_urls("0.0.0.0", 8765, None), ["http://127.0.0.1:8765/"])
+
+    def test_specific_hosts(self):
+        self.assertEqual(server_urls("127.0.0.1", 8765), ["http://127.0.0.1:8765/"])
+        self.assertEqual(server_urls("192.168.1.20", 9000), ["http://192.168.1.20:9000/"])
+        self.assertEqual(server_urls("fe80::1", 9000), ["http://[fe80::1]:9000/"])
+
+    def test_lan_address_is_not_loopback(self):
+        address = lan_address()
+        if address is not None:
+            self.assertFalse(address.startswith("127."))
+
+    def test_wildcard_server_answers_on_loopback(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        (root / "app").mkdir()
+        (root / "app/index.html").write_text("<title>Harmonic</title>")
+        server = make_server(root / "app", root / "out", host="0.0.0.0", port=0)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        conn.request("GET", "/")
+        self.assertEqual(conn.getresponse().status, 200)
+        conn.close()
 
 
 if __name__ == "__main__":
