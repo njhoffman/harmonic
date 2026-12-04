@@ -114,6 +114,12 @@ def main() -> int:
     musdb_analyze.add_argument("--selection", type=Path,
                                help="Track selection whose 'reasons' assign each track to a group")
     musdb_analyze.add_argument("--output", required=True, type=Path, help="New JSON file")
+    bleed = commands.add_parser("overlap-bleed",
+                                help="Chunk-to-chunk target consistency in each overlap (no reference stems needed)")
+    bleed.add_argument("plan", type=Path)
+    bleed.add_argument("results", type=Path, help="run-song output directory (with chunks/)")
+    bleed.add_argument("--target", default="vocals", help="Target name in the plan (default: vocals)")
+    bleed.add_argument("--output", type=Path, help="New JSON file for the per-overlap values")
     arguments = parser.parse_args()
     try:
         if arguments.command in ("prepare", "prepare-song"):
@@ -172,6 +178,21 @@ def main() -> int:
             write_json(arguments.output, analysis)
             print("\n".join(analysis_lines(analysis)))
             print(f"🟢 Saved MUSDB analysis: {arguments.output}")
+        elif arguments.command == "overlap-bleed":
+            from .sam_chunks import overlap_disagreement
+            if arguments.output and arguments.output.exists():
+                raise ValueError(f"Refusing to overwrite {arguments.output}")
+            result = overlap_disagreement(arguments.plan, arguments.results, arguments.target)
+            print(f"{result['target']} ({result['prompt']}), {result['chunk_seconds']:g}s chunks, "
+                  f"{result['overlap_seconds']:g}s overlap, {len(result['overlaps'])} overlaps")
+            for band, values in result["summary"].items():
+                if values:
+                    print(f"  {band:8} median {values['median']:.3f}  p90 {values['p90']:.3f}  max {values['max']:.3f}")
+            worst = sorted(result["overlaps"], key=lambda row: -row["bass"])[:3]
+            print("  largest bass steps at " + ", ".join(f"{row['song_seconds']:.0f}s ({row['bass']:.2f})" for row in worst))
+            if arguments.output:
+                write_json(arguments.output, result)
+                print(f"🟢 Saved overlap disagreement: {arguments.output}")
         elif arguments.command == "inspect-song":
             from .sam_chunks import validate_plan
             plan = validate_plan(arguments.plan)

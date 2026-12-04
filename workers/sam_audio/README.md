@@ -567,6 +567,29 @@ Both are open in TODO.md. MUSDB18 favoured 10 s chunks slightly (0.880
 against 0.862 for `singing voice`), but listening to the full song outweighed
 that difference.
 
+### Chunk-to-chunk consistency (2026-12-03)
+
+`harmonic-sam overlap-bleed PLAN RESULTS [--target vocals] [--output FILE]` measures how much
+neighbouring chunks disagree about a target, without reference stems. In each overlap, both
+chunks separated the same samples. For each band (bass 30-150 Hz, low-mid 150-500 Hz, vocal
+500-4000 Hz, high 5-12 kHz), the value is the difference between the two chunks in the share of
+the band's energy they put in the target, over the centred 2 s of the overlap. The command
+prints the median, p90 and max per band and the largest bass steps.
+
+Billie Jean `singing voice` results (`data/aws-gpu/song-policy-v0.26.1/`, about 16
+Blackwell instance-minutes):
+
+| Chunks | Bass median / p90 | Vocal band median / p90 |
+| --- | --- | --- |
+| 20s/2s | 0.10 / 0.18 | 0.17 / 0.31 |
+| 20s/4s | 0.10 / 0.22 | 0.19 / 0.43 |
+| 30s/4s | 0.04 / 0.16 | 0.07 / 0.19 |
+
+The longer overlap alone did not help; 30 s chunks were the most consistent. A listening packet
+for 30s/4s against 20s/2s is in `bleed-review/`. The full-song default stays 20s/2s until it
+is approved by ear. The same session separated all three default prompts at 20s/2s. Its vocal
+target is byte-identical to the vocal-only run, so the extra prompts do not change the vocal.
+
 ### Automated vocal benchmark
 
 Prepare three 48 kHz jobs from equally long reference stems with a common

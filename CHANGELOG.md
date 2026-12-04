@@ -5,6 +5,29 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-03
+
+### Added
+
+- `harmonic-sam overlap-bleed PLAN RESULTS [--target NAME] [--output FILE]`: chunk-to-chunk
+  consistency of a separated target, measured in each chunk overlap without reference stems.
+  It reports the difference in each band's target share between neighbouring chunks: bass,
+  low-mid, vocal and high.
+
+### Validation
+
+- Blackwell run of Billie Jean with all three default prompts at 20s/2s, and with `singing voice`
+  at 20s/4s and 30s/4s. Overlap disagreement for bass, median / p90:
+  - 20s/2s: 0.10 / 0.18
+  - 20s/4s: 0.10 / 0.22
+  - 30s/4s: 0.04 / 0.16
+
+  A listening packet compares 30s/4s with 20s/2s at the largest steps. The default stays 20s/2s
+  until it is approved by ear.
+- Adaptive per-song presence thresholds were tested and not adopted. Otsu, a halfway Otsu and a
+  Gaussian mixture on a song's own presence did not beat the fixed 0.36 / 0.16 cutoffs on
+  average (vocals: 0.938 at best against 0.936 fixed). See TODO.md.
+
 ## [0.26.1] - 2026-12-03
 
 ### Fixed
@@ -998,7 +1021,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.26.1...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.27.0...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1066,3 +1089,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.25.0]: https://github.com/njhoffman/harmonic/tree/v0.25.0
 [0.26.0]: https://github.com/njhoffman/harmonic/tree/v0.26.0
 [0.26.1]: https://github.com/njhoffman/harmonic/tree/v0.26.1
+[0.27.0]: https://github.com/njhoffman/harmonic/tree/v0.27.0

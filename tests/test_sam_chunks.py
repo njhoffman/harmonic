@@ -224,6 +224,50 @@ class SongChunkTests(unittest.TestCase):
         self.assertEqual(explicit.returncode, 0, explicit.stderr)
         self.assertEqual(load_plan(self.root/'ten-plan')[0]['chunk_samples'], 10*48000)
 
+    def test_overlap_disagreement_is_zero_for_consistent_chunks_and_measures_level_steps(self):
+        from harmonic_analysis.sam_chunks import overlap_disagreement
+        self.run_fake()
+        steady = overlap_disagreement(self.plan_path, self.results, 'vocals')
+        self.assertEqual(len(steady['overlaps']), len(self.plan['chunks']) - 1)
+        self.assertEqual((steady['overlap_seconds'], steady['window_seconds']), (400 / 48000, 400 / 48000))
+        for row in steady['overlaps']:
+            for band in ('bass', 'low_mid', 'vocal', 'high'):
+                self.assertAlmostEqual(row[band], 0.0, places=9)
+        with self.assertRaisesRegex(ValueError, "not in the plan"):
+            overlap_disagreement(self.plan_path, self.results, 'drums')
+        # Chunk 2 keeps a different share of the same audio: its overlaps show the step.
+        stepped = self.root / 'stepped'
+        shutil.copytree(self.results, stepped)
+        folder = stepped / 'chunks/000002'
+        report = json.loads((folder / 'report.json').read_text())
+        target, residual = read_wave(folder / 'vocals-target.wav') * 0.5, read_wave(folder / 'vocals-residual.wav')
+        scratch = self.root / 'rewrite'
+        scratch.mkdir()
+        pair = save_pair(scratch, 'vocals', target, residual, target + residual, padding_limit=0)
+        shutil.copyfile(scratch / 'vocals-target.wav', folder / 'vocals-target.wav')
+        report['pairs']['vocals']['target']['sha256'] = pair['target']['sha256']
+        write_json(folder / 'report.json', report)
+        rows = {row['index']: row for row in overlap_disagreement(self.plan_path, stepped, 'vocals')['overlaps']}
+        bands = ('bass', 'low_mid', 'vocal', 'high')
+        self.assertGreater(max(rows[2][b] for b in bands), 0.05)  # chunk 1 -> 2
+        self.assertGreater(max(rows[3][b] for b in bands), 0.05)  # chunk 2 -> 3
+        self.assertAlmostEqual(max(rows[1][b] for b in bands), 0.0, places=9)
+        # A WAV that no longer matches its report is refused.
+        (folder / 'vocals-residual.wav').write_bytes((folder / 'vocals-residual.wav').read_bytes()[:-4] + b'\0\0\0\0')
+        with self.assertRaisesRegex(ValueError, "differs from its report"):
+            overlap_disagreement(self.plan_path, stepped, 'vocals')
+
+    def test_overlap_bleed_command_prints_summary_and_refuses_overwrite(self):
+        self.run_fake()
+        out = self.root / 'bleed.json'
+        result = self.cli('overlap-bleed', self.plan_path, self.results, '--output', out)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('largest bass steps', result.stdout)
+        self.assertEqual(json.loads(out.read_text())['target'], 'vocals')
+        again = self.cli('overlap-bleed', self.plan_path, self.results, '--output', out)
+        self.assertEqual(again.returncode, 1)
+        self.assertIn('Refusing to overwrite', again.stderr)
+
     def test_target_arguments_must_be_distinct_name_description_pairs(self):
         for command in ('prepare', 'prepare-song'):
             for targets in (['vocals'], ['vocals=man singing', 'vocals=woman singing']):

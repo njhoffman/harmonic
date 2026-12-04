@@ -180,10 +180,28 @@ Local evidence is ignored by Git. See the
   intro; next are 0.19 at 126 s, the owner's 2:10 bass step, and 0.17 at 90 s).
   Low-mid has median 0.10, p90 0.29. 10s/2s is clearly worse on bass (median
   0.14, p90 0.45), which matches the owner hearing more switching. Outside the
-  gated intro, 20s/2s steps are modest but audible. **Next (GPU, needs
-  approval):** run Billie Jean `singing voice` at 20s/4s and 30s/4s (about 12
-  instance-minutes each, as the 2x2 run) and compare overlap disagreement
-  and owner listening.
+  gated intro, 20s/2s steps are modest but audible.
+  **GPU run (2026-12-03, v0.26.1, about 16 instance-minutes):** in
+  `data/aws-gpu/song-policy-v0.26.1/` (`measurements.json`, `stitched/`).
+  Overlap disagreement, vocal target (median / p90):
+  - 20s/2s: bass 0.10 / 0.18, vocal band 0.17 / 0.31.
+  - 20s/4s: bass 0.10 / 0.22, vocal 0.19 / 0.43. No better than 2 s.
+  - 30s/4s: bass 0.04 / 0.16, vocal 0.07 / 0.19. The most consistent
+    everywhere, over 11 overlaps.
+
+  Seams fall at different song times in each version, so content and
+  setting are mixed. On MUSDB18, 30 s context never improved gain.
+  **Next:** owner listening of 30s/4s against 20s/2s (seams and bleed), then
+  decide the chunk default.
+  **Command and packet (v0.27.0):** the measurement is
+  `harmonic-sam overlap-bleed PLAN RESULTS [--target NAME] [--output FILE]`
+  (`sam_chunks.overlap_disagreement`; chunk WAVs are checked against their
+  reports). The packet in `data/aws-gpu/song-policy-v0.26.1/bleed-review/`
+  (`listening/bleed-review.m3u`, `listening-notes.md`, on Minerva and Charon)
+  plays the mix, then 20s/2s and 30s/4s target and residual, for the seams
+  where either steps most: 80, 145, 236 and 271 s. **Owner listening
+  pending;** the default stays 20s/2s until then. The first attempt (`song-policy-v0.26/`)
+  stopped on the justfile `HOME` bug fixed in v0.26.1.
 - [x] **Build a reference-based vocal benchmark** (p1) [test]
   Prepare mixture, vocal-only, and accompaniment-only jobs from aligned
   stems. Validate job and result identity, score reference contributions,
@@ -295,6 +313,11 @@ Local evidence is ignored by Git. See the
   The bundle stores raw probabilities. Pick scene thresholds (vocals about 0.2
   on MUSDB18) and decide how scenes treat `low_confidence` bass and
   `unbenchmarked` prompts. Validate on Billie Jean by listening.
+  **Decision (2026-12-03):** scenes use the bundle's gated streams for
+  `singing voice` (0.36) and `drums playing` (0.16), the same thresholds as the
+  gate, and read bass and `unbenchmarked` prompts as raw levels only, never as
+  presence. Remaining: the by-ear check of the gate (gate-review packet), then
+  the scene controller (local experience section) implements it.
   **Wide-run thresholds (2026-11-26, 1 s mean probability, best balanced
   accuracy):** `singing voice` 0.36 (present/absent recall 0.92/0.95; the
   upstream 0.3 is nearly as good), `drums playing` 0.16 (0.94/0.98),
@@ -306,6 +329,26 @@ Local evidence is ignored by Git. See the
   rejected every absent target by ear, so keep them. Bass presence cannot gate
   scenes on its own: it fires on guitar (0.66-0.99). Keep bass `low_confidence`
   until a presence prompt that separates bass from guitar is found.
+  **Per-track spread (2026-12-03):** each track's own best cutoff ranges over
+  0.14-0.56 for `singing voice`, 0.04-0.46 for drums and 0.16-0.94 for bass.
+  At the global cutoffs, 11 of 16 tracks lose 0.03 balanced accuracy or less on
+  vocals; 5 lose 0.07-0.11 (AM Contra, Motor Tapes, Nerve 9, PR - Happy Daze,
+  Secretariat). Selection groups do not predict the best cutoff.
+- [x] **Test adaptive per-song presence thresholds** (p2) [test]
+  Each method picks one track's cutoff from that track's own presence values,
+  with no labels (`data/aws-gpu/musdb-wide-run/adaptive/study.py`,
+  `results.json`). Mean balanced accuracy over 16 tracks, all cases:
+  - Vocals: fixed 0.936; Otsu 0.930; Otsu halfway to fixed 0.938 (4 tracks
+    better, 5 worse); logit Gaussian mixture 0.882.
+  - Drums: fixed 0.960; mixture 0.974, but it collapses on mix-only windows
+    (0.86 against 0.94).
+  - Bass: fixed 0.812; Otsu 0.840, but only from the removed-bass cases; on
+    mix-only windows 0.88 against 0.97.
+
+  The per-track best (needs labels) is 0.968 / 0.985 / 0.903, so a gap of
+  about 0.03 remains that no label-free method closed. **Decision:** keep the
+  fixed cutoffs. Revisit with a model of material type, or with listening
+  labels, rather than with a song's presence distribution.
 - [x] **Measure 1080p frame times and output latency on the desktop** (p1) [perf]
   Measure target-GPU frame times, stutters, and physical-output timing after
   seeks. Investigate the known GLX search-path warning involving `~/.local/lib`.
@@ -502,6 +545,50 @@ Local evidence is ignored by Git. See the
   Verify Ctrl-Y/Alt-Y with `~/.shell/scripts/clip/pushclip.sh` here and provide a
   supported fallback elsewhere. Interactive prompt pasting awaits owner use;
   do not submit copied text to another pane.
+
+## Web interface and documentation (P2)
+
+- [~] **Build the Harmonic web interface** (p2) [feature]
+  A local web app for exploring analysis and separation results, beside the
+  native player.
+  - **Front end:** React + Vite in `web/` (plain JSX). Hash routes for
+    Overview, Timeline, Compare and Wiki.
+  - **Data:** `harmonic-web build` writes `build/web/` from local `data/`
+    through a sources list (MUSDB runs, song versions), skipping missing runs.
+  - **Server:** `harmonic-web serve` (`just web`) serves the app, the data and
+    WAV audio on 127.0.0.1 with HTTP Range (seekable). Only files listed by the
+    build are served; nothing leaves the machine. From charon, use an SSH
+    tunnel.
+  - **Tests:** vitest for metrics and components; Python for the data
+    builder and server (Range, path whitelist).
+- [~] **Port the presence explorer** (p2) [feature]
+  From the 2026-12-03 artifact (scratchpad prototype).
+  - **Overview:** computed warnings, hints and suggestions; prompt x context
+    ranking (composite of stem gain, leakage, presence balanced accuracy and
+    absent fill-in); Billie Jean versions ranked by overlap disagreement; a
+    case x prompt table.
+  - **Timeline:** song; cases or versions; 10/20/30 s context; prompts; layers
+    (presence, clip mean, threshold, target/residual/input RMS, target gain);
+    highlight of misses and false alarms; clip-window and per-prompt threshold
+    sliders; seams; zoom.
+  - **Segments:** select by drag, stats per lane, play input/target/residual,
+    pin.
+  - **Compare:** pinned segments, and context windows on the shared core.
+  - **Help:** every legend item and metric links to the glossary.
+  - **Billie Jean:** the version set is listed in a sources file, not
+    hard-coded.
+- [~] **Write the project wiki** (p2) [docs]
+  Markdown in `docs/wiki/`, rendered in the web app and readable on GitHub:
+  - glossary;
+  - project basics (pipeline, bundles, player, SAM worker);
+  - the science of stem separation (masking and generative separation,
+    prompting, presence detection);
+  - criteria for an accurate target (gain, leakage, fill-in, presence
+    accuracy, consistency, listening);
+  - what makes it hard (spectral overlap, absent targets, context, chunk
+    edges, quiet passages, label rules);
+  - measures that increase accuracy (gating, thresholds, prompts, context,
+    stitching, listening checks).
 
 ## Later milestones (P3)
 

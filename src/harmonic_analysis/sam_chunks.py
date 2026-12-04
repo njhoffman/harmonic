@@ -253,6 +253,65 @@ def stitch_presence(children: list[dict], points: list[tuple[int, int]], overlap
     return presence_record(np.clip(total, 0, 1), count)
 
 
+BLEED_BANDS = {"bass": (30.0, 150.0), "low_mid": (150.0, 500.0), "vocal": (500.0, 4000.0), "high": (5000.0, 12000.0)}
+BLEED_WINDOW_SAMPLES = 2 * SAMPLE_RATE  # centred in each overlap, so 2 s and 4 s overlaps compare equal lengths
+
+
+def _band_energy(x: np.ndarray) -> dict[str, float]:
+    spectrum = np.abs(np.fft.rfft(x)) ** 2
+    freq = np.fft.rfftfreq(len(x), 1 / SAMPLE_RATE)
+    return {k: float(spectrum[(freq >= lo) & (freq < hi)].sum()) for k, (lo, hi) in BLEED_BANDS.items()}
+
+
+def overlap_disagreement(plan_file: Path, results: Path, name: str) -> dict:
+    """Chunk-to-chunk consistency of one target, measured where neighbouring chunks overlap.
+
+    In an overlap both chunks separated the same input samples, so without reference stems
+    the difference between their targets is pure inconsistency. For each overlap and band,
+    the value is |E_left(target) - E_right(target)| / E_left(target + residual): the
+    difference in the share of the band's energy each chunk put in its target, over the
+    centred BLEED_WINDOW_SAMPLES of the overlap. Chunk WAVs are checked against their reports.
+    """
+    plan, _ = _read_plan(plan_path(plan_file), materialize=False)
+    if name not in plan["targets"]:
+        raise ValueError(f"Target {name!r} is not in the plan (targets: {', '.join(plan['targets'])})")
+    overlap = plan["overlap_samples"]
+    window = min(BLEED_WINDOW_SAMPLES, overlap)
+    first = (overlap - window) // 2
+
+    def load(index: int) -> tuple[np.ndarray, np.ndarray]:
+        folder = results / "chunks" / f"{index:06d}"
+        report = json.loads((folder / "report.json").read_text())
+        pair = report["pairs"][name]
+        arrays = []
+        for role in ("target", "residual"):
+            wave = folder / pair[role]["artifact"]
+            if digest(wave) != pair[role]["sha256"]:
+                raise ValueError(f"Chunk {index} {role} WAV differs from its report")
+            arrays.append(read_wave(wave).astype(np.float64))
+        return arrays[0], arrays[1]
+
+    rows = []
+    previous = load(0)
+    for index in range(1, len(plan["chunks"])):
+        current = load(index)
+        left_t, left_r = previous[0][-overlap:][first:first + window], previous[1][-overlap:][first:first + window]
+        right_t = current[0][:overlap][first:first + window]
+        left, right, mix = _band_energy(left_t), _band_energy(right_t), _band_energy(left_t + left_r)
+        start = plan["chunks"][index]["start_sample"]
+        rows.append({"index": index, "song_seconds": (start + overlap / 2) / SAMPLE_RATE,
+                     **{k: (abs(left[k] - right[k]) / mix[k] if mix[k] > 0 else 0.0) for k in BLEED_BANDS}})
+        previous = current
+    summary = {}
+    for band in BLEED_BANDS:
+        values = np.array([row[band] for row in rows]) if rows else np.zeros(0)
+        summary[band] = ({"median": float(np.median(values)), "p90": float(np.quantile(values, 0.9)),
+                          "max": float(values.max())} if len(values) else None)
+    return {"target": name, "prompt": plan["targets"][name], "chunk_seconds": plan["chunk_samples"] / SAMPLE_RATE,
+            "overlap_seconds": overlap / SAMPLE_RATE, "window_seconds": window / SAMPLE_RATE,
+            "overlaps": rows, "summary": summary}
+
+
 def run_binding_hash(report: dict) -> str | None:
     if "run_binding_sha256" not in report:
         return None  # Legacy reports predate the binding fingerprint.
