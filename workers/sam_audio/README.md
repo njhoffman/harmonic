@@ -590,6 +590,31 @@ for 30s/4s against 20s/2s is in `bleed-review/`. The full-song default stays 20s
 is approved by ear. The same session separated all three default prompts at 20s/2s. Its vocal
 target is byte-identical to the vocal-only run, so the extra prompts do not change the vocal.
 
+### Bass presence prompts (2026-12-03, v0.29.0)
+
+`bass guitar playing` presence fires on guitar. `just sam-musdb-retarget` copied the wide run's
+90 non-context jobs (16 tracks: mix, vocal-only, accompaniment-only, no-drums, no-bass and 10
+instrumental sections) with five bass prompts. One Blackwell session separated them in 1409 s
+(about 35 instance-minutes with setup and transfer; `data/aws-gpu/bass-prompts/`). Presence
+over 1700 one-second windows, 1017 with audible bass (best balanced-accuracy threshold):
+
+| Prompt | AUC | Threshold | Present recall | Absent recall |
+| --- | --- | --- | --- | --- |
+| bass guitar playing (default) | 0.902 | 0.34 | 0.95 | 0.67 |
+| bass | 0.952 | 0.78 | 0.95 | 0.87 |
+| bass line | 0.948 | 0.62 | 0.93 | 0.87 |
+| electric bass | 0.950 | 0.48 | 0.93 | 0.86 |
+| low bass notes | 0.966 | 0.46 | 0.94 | 0.91 |
+
+The default prompt reproduces the wide run (0.94/0.69 there). On the owner's earlier guitar
+sets, `low bass notes` drops below its threshold on wide sets 9, 12 and 26, sits at it on set 6
+(0.47) and still fires on set 25 (0.76); set 27's audible bass is missed by every prompt.
+Separation barely differs: absent bass targets are still filled in (0/35 to 5/35 pass the 5%
+check, median 54-58% of input) and present gains are 0.92-0.93. The listening packet
+`listening/review.m3u` plays input, both prompts' targets and the `low bass notes` residual for
+those six sets and for `low bass notes`' two worst false alarms and misses (`sets.py`,
+`listen.py`). The default stays `bass guitar playing` until the packet is heard.
+
 ### Automated vocal benchmark
 
 Prepare three 48 kHz jobs from equally long reference stems with a common

@@ -5,6 +5,14 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.29.1] - 2026-12-03
+
+### Changed
+
+- Worker guide: bass presence prompt results. On the MUSDB18 wide run, `low bass notes`
+  separates present from absent bass best (AUC 0.966, absent recall 0.91 against 0.67 for the
+  default `bass guitar playing`); the default prompt is unchanged until a listening check.
+
 ## [0.29.0] - 2026-12-03
 
 ### Added
@@ -1079,7 +1087,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.29.0...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.29.1...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1152,3 +1160,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.28.1]: https://github.com/njhoffman/harmonic/tree/v0.28.1
 [0.28.2]: https://github.com/njhoffman/harmonic/tree/v0.28.2
 [0.29.0]: https://github.com/njhoffman/harmonic/tree/v0.29.0
+[0.29.1]: https://github.com/njhoffman/harmonic/tree/v0.29.1

@@ -259,6 +259,16 @@ Local evidence is ignored by Git. See the
   `electric bass` and `low bass notes` into `data/aws-gpu/bass-prompts/prepared/`.
   Presence is measured inside separation, so the run separates too (about 17
   GPU-minutes; the clips also allow listening for guitar fill-in).
+  **GPU run (2026-12-03, v0.29.0, about 35 instance-minutes):** in
+  `data/aws-gpu/bass-prompts/` (`analysis.json`). AUC / best threshold /
+  present / absent recall: `bass guitar playing` 0.902 / 0.34 / 0.95 / 0.67
+  (reproduces the wide run), `bass` 0.952, `bass line` 0.948, `electric bass`
+  0.950, `low bass notes` 0.966 / 0.46 / 0.94 / 0.91. `low bass notes` clears
+  the owner's guitar sets 9, 12 and 26, is at threshold on 6 and still fires on
+  25; set 27's bass is missed by all. **Owner listening pending:**
+  `listening/review.m3u` (10 sets). Then decide whether `low bass notes`
+  replaces `bass guitar playing` in `DEFAULT_TARGETS` (new jobs, new
+  thresholds) and whether bass can leave `low_confidence`.
 - [x] **Keep chunk-edge presence out of stitched songs** (p2) [feature]
   `singing voice` presence misses 27% of first-second vocal windows of a job
   against 7% inside (wide run, 2026-12-03). `stitch_presence` in `sam_chunks.py`
