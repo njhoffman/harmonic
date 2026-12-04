@@ -657,7 +657,7 @@ so internal chunk seams do not become new zero-padded analysis-window edges.
 Playback remains the original stereo mix; its final source readouts hold at the
 last source sample. Job inputs and benchmark WAVs are retained for review.
 
-## Bundle contract: schema versions 1, 2, and 3
+## Bundle contract: schema versions 1-4
 
 A schema-1 mix bundle contains `manifest.json` and `mix.arrow`. The manifest records the
 original audio path, source-file and canonical-PCM SHA-256 checksums, embedded
@@ -698,7 +698,7 @@ mono channel layout, prompt, role, original WAV hash, feature hash, and statisti
 Windows use zeros beyond the stream edges. Full-song streams cover the entire
 recording, with analysis windows spanning internal seams in the stitched audio.
 
-Schema 3 (`harmonic.sam.features.v2`) is what the adapter now writes. It adds
+Schema 3 (`harmonic.sam.features.v2`) adds
 a top-level `presence` record. When the separation report measured presence,
 there is also one `sam-NAME-presence.arrow` stream per target (role
 `presence`, Arrow metadata version 3), with two non-null fields:
@@ -714,6 +714,26 @@ not absent. Thresholds belong to the player or scene layer. The source
 inspector draws the probability beside each target with a tick at the
 upstream default of 0.3. Schema-2 bundles remain readable, with presence
 unknown; older players reject schema 3.
+
+Schema 4 (`harmonic.sam.features.v3`) is what the adapter now writes. It adds
+a top-level `gates` object and presence-gated streams. SAM fills an absent
+target with other instruments, so for each target whose prompt has a
+validated threshold (`singing voice` 0.36, `drums playing` 0.16; never bass,
+whose presence fires on guitar), the adapter writes
+`sam-NAME-gated_target.arrow` and `sam-NAME-gated_residual.arrow` (roles
+`gated_target` / `gated_residual`, Arrow metadata version 2, the same feature
+layout as the raw streams). The gate (`presence_hold_ramp_v1` in
+`presence_gate.py`) opens a 40 ms presence frame when any frame within 13
+frames (0.52 s) on either side reaches the threshold, then smooths the state
+to a 50 ms ramp. The gated target is `target * gain`; the gated residual takes
+back what was removed (`residual + target * (1 - gain)`), so the pair still
+sums to the raw pair. `gates.NAME` records the prompt, threshold, hold, ramp,
+open-frame count, and a SHA-256 of the per-frame open states (uint8). Both
+readers recompute those states from the verified presence values. The raw
+target, residual, and presence streams are unchanged, and `gates` is `{}`
+when presence was not measured. The source inspector shows gated streams
+where they exist (`G` or `--raw-sources` shows raw ones); `--inspect` lists
+every stream with its role. Older players reject schema 4.
 
 The retained report preserves source/job/model/code/lock hashes, checkpoint and
 auxiliary revisions, seed/settings, mono conversion, padding, and measurements.
@@ -752,7 +772,7 @@ artifacts passed checksum/sample-count validation. The owner confirmed clear
 extraction and clean residuals for all three prompts in the 30–40 second excerpt.
 The subsequent full-song run has not received listening approval. Instrument-level transient
 alignment and observed reconstruction/gain differences remain validation work. No checkpoint
-weights were downloaded on this laptop. Validated SAM outputs are adapted into schema-3 source-feature bundles; results from workers that predate presence measurement get `presence: null`.
+weights were downloaded on this laptop. Validated SAM outputs are adapted into schema-4 source-feature bundles (with presence-gated streams); results from workers that predate presence measurement get `presence: null`.
 Demucs remains an optional comparison/fallback.
 
 On 2026-11-19, the applied AWS GPU quota and local authenticated access to the

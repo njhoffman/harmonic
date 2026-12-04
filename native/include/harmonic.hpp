@@ -104,6 +104,8 @@ public:
     Renderer& operator=(const Renderer&) = delete;
     SDL_Window* window() const { return window_; }
     void set_residuals(bool value) { residuals_ = value; }
+    // Raw: show ungated SAM streams even where a presence-gated pair exists (schema 4).
+    void set_raw_sources(bool value) { raw_ = value; }
     // Shown after the offset readout: where the current offset came from.
     void set_offset_label(std::string value) { offset_label_ = std::move(value); }
     enum class View { graphs, combined, preset };
@@ -123,6 +125,7 @@ private:
     unsigned int program_ = 0, vao_ = 0, vbo_ = 0;
     int resolution_ = -1;
     bool residuals_ = false;
+    bool raw_ = false;
     std::string offset_label_;
     std::vector<Vertex> vertices_;
 };

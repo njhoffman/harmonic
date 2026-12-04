@@ -63,9 +63,9 @@ class SourceFeatureTests(unittest.TestCase):
         self.output = build_source_bundle(self.mix, self.job, self.result, self.root / "sources")
         self.manifest = json.loads(self.output.read_text())
 
-    def presence_bundle(self, prompt="drums playing"):
+    def presence_bundle(self, prompt="drums playing", values=None, label=""):
         """The same result with presence measured: 14 raw frames, one of them codec padding."""
-        result = self.root / f"presence-{prompt.replace(' ', '-')}"
+        result = self.root / f"presence-{prompt.replace(' ', '-')}{label}"
         shutil.copytree(self.result, result)
         job = json.loads(self.job.read_text())
         job["targets"] = {"drums": prompt}
@@ -81,7 +81,8 @@ class SourceFeatureTests(unittest.TestCase):
             job_path = self.job
         report["presence_model"] = {"id": PRESENCE_MODEL, "revision": PRESENCE_REVISION, "frame_samples": 1920,
                                     "files_sha256": {"config.json": "1" * 64, "model.safetensors": "2" * 64}}
-        report["pairs"]["drums"]["presence"] = presence_record(np.linspace(0, 1, 14), self.count)
+        report["pairs"]["drums"]["presence"] = presence_record(np.linspace(0, 1, 14) if values is None else values,
+                                                               self.count)
         write_json(result / "report.json", report)
         return build_source_bundle(self.mix, job_path, result, self.root / f"{result.name}-bundle")
 
@@ -91,8 +92,9 @@ class SourceFeatureTests(unittest.TestCase):
 
     def test_offset_impulse_gain_and_portability_without_separated_audio(self):
         manifest = read_bundle(self.output, sha256_file(self.audio))
-        self.assertEqual(manifest["schema_version"], 3)
+        self.assertEqual(manifest["schema_version"], 4)
         self.assertIsNone(manifest["presence"])  # The result predates presence: unknown, not absent.
+        self.assertEqual(manifest["gates"], {})  # No presence, no gate.
         self.assertEqual([s["role"] for s in manifest["streams"][1:]], ["target", "residual"])
         self.assertEqual(sha256_file(self.mix.parent / "mix.arrow"), sha256_file(self.output.parent / "mix.arrow"))
         stream = manifest["streams"][1]
@@ -194,7 +196,7 @@ class SourceFeatureTests(unittest.TestCase):
     def test_presence_streams_keep_raw_probabilities_on_the_source_timeline(self):
         bundle = self.presence_bundle()
         manifest = read_bundle(bundle, sha256_file(self.audio))
-        self.assertEqual(manifest["pipeline"], "harmonic.sam.features.v2")
+        self.assertEqual(manifest["pipeline"], "harmonic.sam.features.v3")
         self.assertEqual(manifest["presence"]["model"], {"id": PRESENCE_MODEL, "revision": PRESENCE_REVISION})
         stream = manifest["streams"][3]
         self.assertEqual((stream["role"], stream["frames"], stream["reliability"]), ("presence", 13, "benchmarked"))
@@ -264,10 +266,79 @@ class SourceFeatureTests(unittest.TestCase):
         write_json(self.output, changed)
         self.assertIn("presence provenance", self.native("--inspect").stderr)
 
+    def features(self, bundle, role):
+        with ipc.open_file(str(bundle.parent / f"sam-drums-{role}.arrow")) as handle:
+            return handle.read_all()
+
+    def test_presence_gate_streams_silence_closed_targets_and_keep_the_pair_sum(self):
+        closed = self.presence_bundle(values=np.full(14, 0.1), label="-closed")
+        manifest = read_bundle(closed, sha256_file(self.audio))
+        self.assertEqual([s["role"] for s in manifest["streams"][1:]],
+                         ["target", "residual", "presence", "gated_target", "gated_residual"])
+        gate = manifest["gates"]["drums"]
+        self.assertEqual((gate["kind"], gate["threshold"], gate["open_frames"]), ("presence_hold_ramp_v1", 0.16, 0))
+        self.assertEqual(self.features(closed, "gated_target")["rms"].to_numpy().max(), 0)
+        # Closed everywhere: the gated residual holds target + residual (the impulses come back).
+        raw_target = self.features(closed, "target")["peak"].to_numpy()
+        gated_residual = self.features(closed, "gated_residual")["peak"].to_numpy()
+        self.assertGreater(gated_residual.max(), self.features(closed, "residual")["peak"].to_numpy().max())
+        residual_peak = self.features(closed, "residual")["peak"].to_numpy().max()
+        self.assertTrue(raw_target.max() - residual_peak <= gated_residual.max() <= raw_target.max() + residual_peak)
+
+        opened = self.presence_bundle(values=np.full(14, 0.2), label="-open")
+        manifest = read_bundle(opened, sha256_file(self.audio))
+        self.assertEqual(manifest["gates"]["drums"]["open_frames"], 13)
+        for column in ("rms", "peak", "onset"):
+            np.testing.assert_array_equal(self.features(opened, "gated_target")[column].to_numpy(),
+                                          self.features(opened, "target")[column].to_numpy())
+
+        # No gate for prompts without a validated threshold.
+        bass = read_bundle(self.presence_bundle("bass guitar playing"), sha256_file(self.audio))
+        self.assertEqual(bass["gates"], {})
+        self.assertNotIn("gated_target", [s.get("role") for s in bass["streams"]])
+
+        for change, message in ((lambda m: m["gates"]["drums"].update(threshold=0.2), "presence gate mismatch"),
+                                (lambda m: m["gates"]["drums"].update(open_frames_sha256="0" * 64), "presence gate mismatch"),
+                                (lambda m: m["gates"].pop("drums"), "presence gate mismatch"),
+                                (lambda m: m["streams"][4].update(wave_sha256="0" * 64), "stream provenance"),
+                                (lambda m: m["streams"][4].update(gate="bass"), "stream provenance")):
+            changed = json.loads(json.dumps(manifest))
+            change(changed)
+            write_json(opened, changed)
+            with self.assertRaisesRegex(ValueError, message):
+                read_bundle(opened, sha256_file(self.audio))
+
+    @requires(PLAYER.is_file(), "Build the native player")
+    def test_native_reads_gated_streams_and_rejects_gate_tampering(self):
+        self.output = self.presence_bundle(values=np.full(14, 0.1), label="-native")
+        manifest = json.loads(self.output.read_text())
+        result = self.native("--inspect", "--start", repr((self.start + 4000) / 48000))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        items = json.loads(next(s for s in result.stdout.splitlines() if s.startswith("{")))["source_features"]
+        roles = {item["role"]: item for item in items}
+        self.assertEqual(set(roles), {"target", "residual", "gated_target", "gated_residual"})
+        self.assertEqual(roles["gated_target"]["rms"], 0)
+        self.assertIn("presence", roles["gated_target"])
+        for flags in ((), ("--raw-sources",), ("--sources", "residuals")):
+            frame = self.root / f"gated{len(flags)}.ppm"
+            render = self.native("--start", repr((self.start + 4000) / 48000), "--render-check", str(frame), *flags)
+            self.assertEqual(render.returncode, 0, render.stderr)
+        for change in (lambda m: m["gates"]["drums"].update(threshold=0.2),
+                       lambda m: m["gates"]["drums"].update(open_frames_sha256="0" * 64),
+                       lambda m: m["gates"]["drums"].update(open_frames=3),
+                       lambda m: m["gates"].pop("drums"),
+                       lambda m: m["streams"][4].update(gate="bass")):
+            changed = json.loads(json.dumps(manifest))
+            change(changed)
+            write_json(self.output, changed)
+            failure = self.native("--inspect")
+            self.assertNotEqual(failure.returncode, 0)
+            self.assertRegex(failure.stderr, "presence gate|stream set mismatch|stream provenance|role/target")
+
     @requires(PLAYER.is_file(), "Build the native player")
     def test_schema_two_bundles_remain_readable_with_presence_unknown(self):
         legacy = json.loads(self.output.read_text())
-        del legacy["presence"]
+        del legacy["presence"], legacy["gates"]
         legacy.update(schema_version=2, pipeline="harmonic.sam.features.v1")
         write_json(self.output, legacy)
         read_bundle(self.output, sha256_file(self.audio))

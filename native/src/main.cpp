@@ -13,7 +13,7 @@ struct Options {
     std::filesystem::path manifest, audio, render_check, preset, compositor_check, frame_report;
     std::vector<std::string> textures;
     bool help = false, version = false, inspect = false, audio_check = false;
-    bool explicit_view = false, residuals = false, fullscreen = false, explicit_offset = false, save_offset = false;
+    bool explicit_view = false, residuals = false, raw_sources = false, fullscreen = false, explicit_offset = false, save_offset = false;
     int width = 1280, height = 720;
     harmonic::Renderer::View view = harmonic::Renderer::View::graphs;
     int render_frames = 1;
@@ -39,6 +39,7 @@ void usage() {
         "  --textures PATH       Preset texture directory (repeatable)\n"
         "  --view MODE           combined, preset, or graphs (default: combined with preset)\n"
         "  --sources MODE        Show SAM targets (default) or residuals in source graphs\n"
+        "  --raw-sources         Show ungated SAM streams where presence-gated ones exist\n"
         "  --start SECONDS       Start at a position in the recording\n"
         "  --offset-ms NUMBER    Feature timing offset; positive reads ahead (overrides a saved offset)\n"
         "  --save-offset         Save --offset-ms for the current output device and exit\n"
@@ -53,7 +54,7 @@ void usage() {
         "  --frame-report FILE   Record frame, GPU, and seek timing to JSON (needs --exit-after)\n"
         "  --seek-every SECONDS  Scripted seeks during a frame report\n"
         "\nControls: Space play/pause; arrows seek 5s (Shift: 30s); Home restart;\n"
-        "N absolute/normalized scale; R targets/residuals; V preset/graphs view; comma/period offset -/+10ms;\n"
+        "N absolute/normalized scale; R targets/residuals; G gated/raw sources; V preset/graphs view; comma/period offset -/+10ms;\n"
         "Backspace reset offset; S save offset for this output device; click the track envelope to seek;\n"
         "Escape quit. Saved offsets live in $XDG_CONFIG_HOME/harmonic/calibration.json.\n"
         "\nprojectM playback: " << (harmonic::projectm_playback_available() ? "enabled" : "disabled") << '\n';
@@ -90,6 +91,7 @@ Options parse(int argc, char** argv) {
             if (mode != "targets" && mode != "residuals") throw std::runtime_error("Sources must be targets or residuals");
             options.residuals = mode == "residuals";
         }
+        else if (argument == "--raw-sources") options.raw_sources = true;
         else if (argument == "--start") options.start = numeric(value());
         else if (argument == "--offset-ms") {
             options.offset_ms = numeric(value());
@@ -237,7 +239,8 @@ int main(int argc, char** argv) {
                         item["peak"] = source.interpolate(source.peak, options.start);
                         item["onset"] = source.interpolate(source.onset, options.start);
                     }
-                    if (source.role == "target") {
+                    item["role"] = source.role;
+                    if (source.role == "target" || source.role == "gated_target") {
                         const auto* presence = bundle.presence_for(source.target);
                         // Missing presence is unknown, not a zero probability.
                         if (presence && presence->covers(options.start)) {
@@ -260,6 +263,7 @@ int main(int argc, char** argv) {
         if (video_check) {
             harmonic::Renderer renderer(1280, 720, true);
             renderer.set_residuals(options.residuals);
+            renderer.set_raw_sources(options.raw_sources);
             std::unique_ptr<harmonic::PresetRenderer> preset;
             if (!options.preset.empty()) preset = std::make_unique<harmonic::PresetRenderer>(audio, options.preset, options.textures);
             if (!options.compositor_check.empty()) {
@@ -308,8 +312,9 @@ int main(int argc, char** argv) {
             check(SDL_SetWindowFullscreen(renderer.window(), true), "Enter fullscreen");
             SDL_SyncWindow(renderer.window());
         }
-        bool residuals = options.residuals;
+        bool residuals = options.residuals, raw_sources = options.raw_sources;
         renderer.set_residuals(residuals);
+        renderer.set_raw_sources(raw_sources);
         std::unique_ptr<harmonic::PresetRenderer> preset;
         if (!options.preset.empty()) {
             preset = std::make_unique<harmonic::PresetRenderer>(audio, options.preset, options.textures);
@@ -407,6 +412,10 @@ int main(int argc, char** argv) {
                     case SDLK_R:
                         residuals = !residuals;
                         renderer.set_residuals(residuals);
+                        break;
+                    case SDLK_G:
+                        raw_sources = !raw_sources;
+                        renderer.set_raw_sources(raw_sources);
                         break;
                     case SDLK_N: relative = !relative; break;
                     case SDLK_V:

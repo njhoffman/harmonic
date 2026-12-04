@@ -150,7 +150,7 @@ Local evidence is ignored by Git. See the
   even though 10 s scored slightly better on MUSDB18 (0.880 against 0.862).
   Bass keeps the same 20 s chunks for now: MUSDB favoured 10 s for bass, and
   per-target chunk lengths would need separate plans.
-- [ ] **Gate vocal targets where presence is low** (p1) [feature]
+- [~] **Gate vocal targets where presence is low** (p1) [feature]
   On Billie Jean the `singing voice` target carries the mix before the vocal
   enters (presence 0.08 at 15-23 s), and MUSDB absent targets are always filled
   with a whole instrument. Decide whether the gate belongs in the feature
@@ -158,6 +158,14 @@ Local evidence is ignored by Git. See the
   the bundle it would attenuate target features where presence is below 0.36
   (with a short ramp). In the scene layer it would read presence as it does
   now. Then check the Billie Jean intro by ear.
+  **Implemented (v0.25.0, bundle):** schema 4 adds `gated_target` /
+  `gated_residual` streams for `singing voice` (0.36) and `drums playing`
+  (0.16): 0.52 s pre-open and hold, 50 ms ramp, removed audio moved into the
+  residual. On Billie Jean the gate is closed 0-12.8 s and 15.0-28.8 s (vocal
+  enters about 30 s) and for six short gaps (52.3-54.1, 68.5-70.1, 207.8-208.4,
+  213.8-214.0, 216.0-216.6, 294.7-295.9 s). **Owner listening pending:**
+  `data/aws-gpu/vocal-prompt-song/gate-review/` (`listening/gate-review.m3u`,
+  `listening-notes.md`) on Minerva and Charon.
 - [ ] **Even out chunk-to-chunk bleed in vocal targets** (p2) [test]
   The Billie Jean `singing voice` 20s target keeps differing amounts of bass,
   keyboard and drums from one chunk to the next (owner, 2026-12-03). A

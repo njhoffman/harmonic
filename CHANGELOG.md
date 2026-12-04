@@ -5,6 +5,27 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-03
+
+### Added
+
+- Presence-gated source streams (bundle schema 4, `harmonic.sam.features.v3`). For
+  `singing voice` (threshold 0.36) and `drums playing` (0.16) targets with measured
+  presence, the feature bundle adds `gated_target` and `gated_residual` streams. The
+  target is silenced where presence stays below the threshold (opening 0.52 s early,
+  holding 0.52 s after, 50 ms ramp), and the removed audio moves to the residual so
+  the pair still sums to the raw pair. The manifest's `gates` record is recomputed
+  from presence by both the Python and native readers. Bass is never gated. On
+  Billie Jean the vocal gate closes for most of the intro (0-12.8 s and 15.0-28.8 s)
+  and otherwise only for six short gaps (0.2-1.8 s); it is open 88.9% of the song.
+- Player: the source inspector shows gated streams where they exist; `G` or
+  `--raw-sources` switches to the raw ones. `--inspect` reports each stream's role.
+
+### Changed
+
+- The adapter now writes schema 4. Players before 0.25.0 reject schema-4 bundles;
+  schema 1-3 bundles remain readable.
+
 ## [0.24.0] - 2026-12-03
 
 ### Changed
@@ -951,7 +972,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.25.0...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1016,3 +1037,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.23.0]: https://github.com/njhoffman/harmonic/tree/v0.23.0
 [0.23.1]: https://github.com/njhoffman/harmonic/tree/v0.23.1
 [0.24.0]: https://github.com/njhoffman/harmonic/tree/v0.24.0
+[0.25.0]: https://github.com/njhoffman/harmonic/tree/v0.25.0

@@ -16,7 +16,8 @@ from .sam_jobs import (MODEL, MODEL_REVISION, PRESENCE_FRAME_SAMPLES, SOURCE_REV
 
 SAM_PIPELINE = "harmonic.sam.features.v1"
 SAM_PIPELINE_V2 = "harmonic.sam.features.v2"  # Schema 3: adds per-target presence streams.
-SOURCE_VERSIONS = {2: SAM_PIPELINE, 3: SAM_PIPELINE_V2}
+SAM_PIPELINE_V3 = "harmonic.sam.features.v3"  # Schema 4: adds presence-gated target/residual streams.
+SOURCE_VERSIONS = {2: SAM_PIPELINE, 3: SAM_PIPELINE_V2, 4: SAM_PIPELINE_V3}
 # Presence reliability by prompt, from the MUSDB18 span-predictor study (worker
 # README). Window AUC: vocal prompts 0.95, drums 0.93, bass 0.91 but at most
 # 0.64 absent recall. Other prompts were not measured. Thresholds belong to
@@ -166,6 +167,20 @@ def read_presence_stream(path: Path, stream: dict, expected: np.ndarray, *, star
         raise ValueError("presence values differ from the separation report")
 
 
+def expected_gates(report: dict) -> dict:
+    """Gate records a schema-4 bundle must carry, recomputed from the report's presence."""
+    from .presence_gate import gate_record, gate_threshold, open_frames
+    if report.get("presence_model") is None:
+        return {}
+    gates = {}
+    for name, pair in report["pairs"].items():
+        threshold = gate_threshold(pair["description"])
+        if threshold is not None:
+            state = open_frames(presence_values(pair["presence"], report["sample_count"]), threshold)
+            gates[name] = gate_record(pair["description"], state)
+    return gates
+
+
 def read_bundle(path: Path, source_hash: str, *, manifest_hash: str | None = None) -> dict:
     """Check identity/configuration/Arrow; the caller verifies source bytes/PCM."""
     try:
@@ -219,10 +234,17 @@ def read_bundle(path: Path, source_hash: str, *, manifest_hash: str | None = Non
             measured = report.get("presence_model") is not None
             if version == 2 and measured:
                 raise ValueError("schema-2 bundles cannot carry presence")
-            if version == 3 and manifest["presence"] != presence_manifest(report):
+            if version >= 3 and manifest["presence"] != presence_manifest(report):
                 raise ValueError("presence provenance mismatch")
-            roles = ("target", "residual", "presence") if version == 3 and measured else ("target", "residual")
+            roles = ("target", "residual", "presence") if version >= 3 and measured else ("target", "residual")
             expected_streams = {f"sam.{name}.{role}": (name, role) for name in report["pairs"] for role in roles}
+            gates = expected_gates(report) if version == 4 else {}
+            if version == 4 and manifest["gates"] != gates:
+                raise ValueError("presence gate mismatch")
+            if version != 4 and "gates" in manifest:
+                raise ValueError("only schema-4 bundles carry presence gates")
+            for name in gates:
+                expected_streams.update({f"sam.{name}.{role}": (name, role) for role in ("gated_target", "gated_residual")})
             if len(streams) != 1 + len(expected_streams) or {s["name"] for s in streams[1:]} != set(expected_streams):
                 raise ValueError("separation stream set mismatch")
             for stream in streams[1:]:
@@ -245,7 +267,13 @@ def read_bundle(path: Path, source_hash: str, *, manifest_hash: str | None = Non
                 expected = {"artifact": f"sam-{name}-{role}.arrow", "target": name, "role": role,
                             "start_sample": report["start_sample"], "sample_count": report["sample_count"],
                             "channels": 1, "channel_reduction": "mono_no_gain_normalization",
-                            "prompt": pair["description"], "wave_sha256": pair[role]["sha256"]}
+                            "prompt": pair["description"]}
+                if role.startswith("gated_"):
+                    expected["gate"] = name
+                else:
+                    expected["wave_sha256"] = pair[role]["sha256"]
+                if set(stream) != {"name", "sha256", "frames", "bands", "stats", *expected}:
+                    raise ValueError("separation stream provenance mismatch")
                 if any(stream[key] != value or type(stream[key]) is not type(value) for key, value in expected.items()):
                     raise ValueError("separation stream provenance mismatch")
                 read_stream(path, stream, start=report["start_sample"], count=report["sample_count"], version=2)

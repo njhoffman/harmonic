@@ -231,9 +231,20 @@ void Renderer::draw(const Bundle& bundle, double seconds, bool paused, double of
             text(std::clamp(left + fraction * mix_span - 15, left, left + mix_span - 72), 438, label, 1.4f, 0.4f, 0.54f, 0.62f);
         }
         if (!bundle.sources.empty()) {
+            // One card per target: the presence-gated stream where one exists, unless raw is chosen.
+            const std::string role = residuals_ ? "residual" : "target";
+            bool any_gated = false;
             std::vector<const FeatureStream*> sources;
-            for (const auto& source : bundle.sources)
-                if (source.role == (residuals_ ? "residual" : "target")) sources.push_back(&source);
+            for (const auto& source : bundle.sources) {
+                if (source.role != role) continue;
+                const FeatureStream* chosen = &source;
+                for (const auto& other : bundle.sources)
+                    if (other.target == source.target && other.role == "gated_" + role) {
+                        any_gated = true;
+                        if (!raw_) chosen = &other;
+                    }
+                sources.push_back(chosen);
+            }
             const int cols = sources.size() > 4 ? 2 : 1;
             const int rows = (static_cast<int>(sources.size()) + cols - 1) / cols;
             const float x0 = left + mix_span + 28, available = span - mix_span - 28;
@@ -250,7 +261,8 @@ void Renderer::draw(const Bundle& bundle, double seconds, bool paused, double of
                 // Presence belongs to the prompt, so only target cards show it. No stream: unknown.
                 const auto* presence = residuals_ ? nullptr : bundle.presence_for(source.target);
                 const auto max_label = static_cast<std::size_t>((w - (presence ? 140 : 16)) / 7.2f);
-                std::string label = source.target + (residuals_ ? " / RESIDUAL" : " / TARGET");
+                const bool gated = source.role.rfind("gated_", 0) == 0;
+                std::string label = source.target + (gated ? " / GATED" : "") + (residuals_ ? " / RESIDUAL" : " / TARGET");
                 if (label.size() > max_label) label = label.substr(0, max_label - 3) + "...";
                 text(x + 8, y + 5, label, 1.2f, color[0], color[1], color[2]);
                 if (presence && presence->covers(feature_time)) {
@@ -302,8 +314,8 @@ void Renderer::draw(const Bundle& bundle, double seconds, bool paused, double of
                     text(spectrum_x, y + h - 10, "20 HZ - 24 KHZ", 0.9f, 0.43f, 0.56f, 0.65f);
                 }
             }
-            text(x0, 438, residuals_ ? "RESIDUALS / R SHOW TARGETS" : "INDEPENDENT TARGETS / R SHOW RESIDUALS", 1.2f,
-                 0.51f, 0.65f, 0.73f);
+            text(x0, 438, std::string(residuals_ ? "RESIDUALS / R SHOW TARGETS" : "INDEPENDENT TARGETS / R SHOW RESIDUALS") +
+                 (any_gated ? (raw_ ? " / G GATED" : " / G RAW") : ""), 1.2f, 0.51f, 0.65f, 0.73f);
         }
     }
 

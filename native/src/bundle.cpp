@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <map>
 #include <stdexcept>
 #include <regex>
 #include <set>
@@ -91,6 +92,25 @@ FeatureStream read_features(const std::filesystem::path& artifact, const Json::V
     return features;
 }
 constexpr int presence_frame_samples = 1920;
+// Presence gate (schema 4), mirrored from presence_gate.py: thresholds per prompt,
+// hold in presence frames on each side, ramp in samples.
+constexpr int gate_hold_frames = 13;
+constexpr int gate_ramp_samples = 2400;
+const std::map<std::string, double>& gate_thresholds() {
+    static const std::map<std::string, double> thresholds{{"singing voice", 0.36}, {"drums playing", 0.16}};
+    return thresholds;
+}
+std::vector<std::uint8_t> gate_open_frames(const std::vector<float>& probability, double threshold) {
+    const auto limit = static_cast<float>(threshold);
+    const auto n = static_cast<std::ptrdiff_t>(probability.size());
+    std::vector<std::uint8_t> open(probability.size(), 0);
+    for (std::ptrdiff_t i = 0; i < n; ++i)
+        if (probability[static_cast<std::size_t>(i)] >= limit)
+            for (auto j = std::max<std::ptrdiff_t>(0, i - gate_hold_frames);
+                 j <= std::min<std::ptrdiff_t>(n - 1, i + gate_hold_frames); ++j)
+                open[static_cast<std::size_t>(j)] = 1;
+    return open;
+}
 
 PresenceStream read_presence(const std::filesystem::path& artifact, const Json::Value& stream,
                              std::int64_t start, std::int64_t count) {
@@ -138,7 +158,8 @@ Bundle load_bundle(const std::filesystem::path& path, const std::filesystem::pat
     const int version = m["schema_version"].asInt();
     require((version == 1 && m["pipeline"].asString() == "harmonic.mix.v1") ||
             (version == 2 && m["pipeline"].asString() == "harmonic.sam.features.v1") ||
-            (version == 3 && m["pipeline"].asString() == "harmonic.sam.features.v2"), "unsupported schema or pipeline");
+            (version == 3 && m["pipeline"].asString() == "harmonic.sam.features.v2") ||
+            (version == 4 && m["pipeline"].asString() == "harmonic.sam.features.v3"), "unsupported schema or pipeline");
     require(m["audio"]["sample_rate"].asInt() == sample_rate && m["audio"]["channels"].asInt() == channels,
             "expected 48 kHz stereo");
     require(m["audio"]["sample_count"].isInt64(), "missing sample count");
@@ -205,8 +226,8 @@ Bundle load_bundle(const std::filesystem::path& path, const std::filesystem::pat
                 "unsupported separation settings");
         const auto& presence_model = report["presence_model"];
         const bool measured = !presence_model.isNull();
-        require(version == 3 || !measured, "schema-2 bundles cannot carry presence");
-        if (version == 3) {
+        require(version >= 3 || !measured, "schema-2 bundles cannot carry presence");
+        if (version >= 3) {
             const auto& presence = m["presence"];
             require(m.isMember("presence") && presence.isNull() == !measured, "presence provenance mismatch");
             if (measured)
@@ -220,8 +241,33 @@ Bundle load_bundle(const std::filesystem::path& path, const std::filesystem::pat
                         presence["frame_alignment"].asString() == "frame_start_half_open" &&
                         presence["values"].asString() == "probability_no_threshold", "unsupported presence provenance");
         }
+        // Schema 4: a gate per measured pair whose prompt has a validated threshold, no others.
+        const auto& gates = m["gates"];
+        require(version == 4 ? gates.isObject() : !m.isMember("gates"), "presence gate mismatch");
+        std::size_t gate_count = 0;
+        if (version == 4 && report["pairs"].isObject()) {
+            for (const auto& target : report["pairs"].getMemberNames()) {
+                const auto prompt = report["pairs"][target]["description"].asString();
+                const auto threshold = gate_thresholds().find(prompt);
+                const bool expected = measured && threshold != gate_thresholds().end();
+                require(gates.isMember(target) == expected, "presence gate mismatch");
+                if (!expected) continue;
+                const auto& gate = gates[target];
+                require(gate["kind"].asString() == "presence_hold_ramp_v1" && gate["prompt"].asString() == prompt &&
+                        gate["threshold"].isDouble() && gate["threshold"].asDouble() == threshold->second &&
+                        json_integer(gate["hold_frames"]) && gate["hold_frames"].asInt() == gate_hold_frames &&
+                        json_integer(gate["ramp_samples"]) && gate["ramp_samples"].asInt() == gate_ramp_samples &&
+                        json_integer(gate["frame_samples"]) && gate["frame_samples"].asInt() == presence_frame_samples &&
+                        json_integer(gate["open_frames"]) &&
+                        std::regex_match(gate["open_frames_sha256"].asString(), std::regex("[0-9a-f]{64}")),
+                        "presence gate mismatch");
+                ++gate_count;
+            }
+            require(gates.size() == gate_count, "presence gate mismatch");
+        }
         require(report["pairs"].isObject() && report["pairs"].size() >= 1 && report["pairs"].size() <= 8 &&
-                m["streams"].size() == 1 + report["pairs"].size() * (measured ? 3 : 2), "separation stream set mismatch");
+                m["streams"].size() == 1 + report["pairs"].size() * (measured ? 3 : 2) + 2 * gate_count,
+                "separation stream set mismatch");
         for (int i = 0; i <= bundle.bands; ++i) {
             const double expected = 20.0 * std::pow(1200.0, static_cast<double>(i) / bundle.bands);
             require(std::abs(edges[i].asDouble() - expected) <= expected * 1e-9, "unsupported frequency bands");
@@ -316,7 +362,8 @@ Bundle load_bundle(const std::filesystem::path& path, const std::filesystem::pat
             const auto& item = m["streams"][i];
             const auto target = item["target"].asString(), role = item["role"].asString();
             require(std::regex_match(target, std::regex("[a-z][a-z0-9_-]{0,31}")) &&
-                    (role == "target" || role == "residual" || (measured && role == "presence")) &&
+                    (role == "target" || role == "residual" || (measured && role == "presence") ||
+                     ((role == "gated_target" || role == "gated_residual") && version == 4 && gates.isMember(target))) &&
                     report["pairs"].isMember(target), "invalid source role/target");
             const auto name = "sam." + target + "." + role;
             if (role == "presence") {
@@ -342,12 +389,24 @@ Bundle load_bundle(const std::filesystem::path& path, const std::filesystem::pat
             const auto& pair = report["pairs"][target];
             require(item["name"].asString() == name && item["artifact"].asString() == filename && seen.insert(name).second,
                     "invalid or duplicate source artifact");
+            const bool gated = role == "gated_target" || role == "gated_residual";
             require(item["start_sample"].isInt64() && item["sample_count"].isInt64() &&
                     item["start_sample"].asInt64() == start && item["sample_count"].asInt64() == count &&
                     item["channels"].asInt() == 1 && item["bands"].asInt() == bundle.bands &&
                     item["channel_reduction"].asString() == "mono_no_gain_normalization" &&
-                    item["prompt"] == pair["description"] && item["wave_sha256"] == pair[role]["sha256"],
+                    item["prompt"] == pair["description"] &&
+                    (gated ? item["gate"].asString() == target && !item.isMember("wave_sha256")
+                           : item["wave_sha256"] == pair[role]["sha256"] && !item.isMember("gate")),
                     "separation stream provenance mismatch");
+            if (gated) {
+                const auto source_artifact = manifest_path.parent_path() / filename;
+                require(sha256_file(source_artifact) == item["sha256"].asString(), "feature checksum mismatch");
+                auto features = read_features(source_artifact, item, start, count, bundle.hop, 2);
+                features.target = target;
+                features.role = role;
+                bundle.sources.push_back(std::move(features));
+                continue;
+            }
             const auto& wave = pair[role];
             require(!pair["description"].asString().empty() && wave["artifact"].asString() == target + "-" + role + ".wav" &&
                     std::regex_match(wave["sha256"].asString(), hash_pattern) &&
@@ -362,6 +421,16 @@ Bundle load_bundle(const std::filesystem::path& path, const std::filesystem::pat
             features.target = target;
             features.role = role;
             bundle.sources.push_back(std::move(features));
+        }
+        // Recompute each gate's open frames from the verified presence values.
+        for (const auto& target : gates.getMemberNames()) {
+            const auto* presence = bundle.presence_for(target);
+            require(presence != nullptr, "presence gate without presence");
+            const auto open = gate_open_frames(presence->probability, gates[target]["threshold"].asDouble());
+            require(sha256(open.data(), open.size()) == gates[target]["open_frames_sha256"].asString() &&
+                    static_cast<std::size_t>(std::count(open.begin(), open.end(), 1)) ==
+                        gates[target]["open_frames"].asUInt64(),
+                    "presence gate does not match presence");
         }
     }
     return bundle;

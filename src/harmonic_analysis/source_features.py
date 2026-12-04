@@ -12,7 +12,8 @@ import pyarrow.ipc as ipc
 
 from . import __version__
 from .analysis import BAND_COUNT, HOP_SIZE, extract_features, feature_table, sha256_file, stats
-from .bundle import SAM_PIPELINE_V2, presence_manifest, presence_reliability, read_bundle
+from .bundle import SAM_PIPELINE_V3, presence_manifest, presence_reliability, read_bundle
+from .presence_gate import gain_curve, gate_pair, gate_record, gate_threshold, open_frames
 from .sam_chunks import PLAN_KIND, load_plan, validate_song_result
 from .sam_jobs import (JOB_KIND, PRESENCE_FRAME_SAMPLES, load_job, new_directory, presence_values, read_wave,
                        validate_result, write_json)
@@ -60,10 +61,11 @@ def build_source_bundle(mix: Path, job: Path, result: Path, output: Path, *, aud
     with new_directory(output) as temporary:
         shutil.copyfile(mix.parent / "mix.arrow", temporary / "mix.arrow")
         shutil.copyfile(result, temporary / "sam-report.json")
-        manifest["schema_version"] = 3
-        manifest["pipeline"] = SAM_PIPELINE_V2
+        manifest["schema_version"] = 4
+        manifest["pipeline"] = SAM_PIPELINE_V3
         # None: the result predates presence measurement, so presence is unknown (not absent).
         manifest["presence"] = presence_manifest(report)
+        manifest["gates"] = {}
         manifest["source"]["path"] = str(source)
         manifest["feature_extraction"] = {"app_version": __version__, "numpy_version": np.__version__,
                                           "pyarrow_version": pa.__version__,
@@ -71,33 +73,51 @@ def build_source_bundle(mix: Path, job: Path, result: Path, output: Path, *, aud
                                           "mix_manifest_sha256": mix_hash,
                                           "gain_correction": "none", "latency_correction_samples": 0}
         manifest["separation"] = {"artifact": "sam-report.json", "sha256": report_hash}
-        with Progress("Extracting source feature frames", frames * 2 * len(report["pairs"])) as progress:
+        measured = manifest["presence"] is not None
+        gated = [name for name in prepared["targets"]
+                 if measured and gate_threshold(report["pairs"][name]["description"]) is not None]
+        total = frames * 2 * (len(report["pairs"]) + len(gated))
+        with Progress("Extracting source feature frames", total) as progress:
             done = 0
+
+            def write_stream(samples: np.ndarray, name: str, role: str, provenance: dict) -> None:
+                nonlocal done
+                features = extract_features(samples[:, None], progress=lambda n: progress.update(done + n))
+                features["sample_index"] += report["start_sample"]
+                stream_name = f"sam.{name}.{role}"
+                artifact = f"sam-{name}-{role}.arrow"
+                table = feature_table(features, stream_name, version=2)
+                with pa.OSFile(str(temporary / artifact), "wb") as handle:
+                    with ipc.new_file(handle, table.schema) as writer:
+                        writer.write_table(table)
+                manifest["streams"].append({
+                    "name": stream_name, "target": name, "role": role, "prompt": report["pairs"][name]["description"],
+                    "artifact": artifact, "sha256": sha256_file(temporary / artifact), **provenance,
+                    "frames": frames, "bands": BAND_COUNT,
+                    "start_sample": report["start_sample"], "sample_count": report["sample_count"],
+                    "channels": 1, "channel_reduction": "mono_no_gain_normalization",
+                    "stats": {key: stats(features[key]) for key in ("rms", "peak", "onset", "spectrum")}})
+                done += frames
+
             for name in prepared["targets"]:
                 pair = report["pairs"][name]
+                waves = {}
                 for role in ("target", "residual"):
                     wave = result.parent / pair[role]["artifact"]
-                    samples = read_wave(wave)
+                    waves[role] = read_wave(wave)
                     if sha256_file(wave) != pair[role]["sha256"]:
                         raise ValueError("Returned waveform changed during feature extraction")
-                    features = extract_features(samples[:, None], progress=lambda n: progress.update(done + n))
-                    features["sample_index"] += report["start_sample"]
-                    stream_name = f"sam.{name}.{role}"
-                    artifact = f"sam-{name}-{role}.arrow"
-                    table = feature_table(features, stream_name, version=2)
-                    with pa.OSFile(str(temporary / artifact), "wb") as handle:
-                        with ipc.new_file(handle, table.schema) as writer:
-                            writer.write_table(table)
-                    manifest["streams"].append({
-                        "name": stream_name, "target": name, "role": role, "prompt": pair["description"],
-                        "artifact": artifact, "sha256": sha256_file(temporary / artifact),
-                        "wave_sha256": pair[role]["sha256"], "frames": frames, "bands": BAND_COUNT,
-                        "start_sample": report["start_sample"], "sample_count": report["sample_count"],
-                        "channels": 1, "channel_reduction": "mono_no_gain_normalization",
-                        "stats": {key: stats(features[key]) for key in ("rms", "peak", "onset", "spectrum")}})
-                    done += frames
-                if manifest["presence"] is not None:
+                    write_stream(waves[role], name, role, {"wave_sha256": pair[role]["sha256"]})
+                if measured:
                     manifest["streams"].append(write_presence(temporary, name, pair, report))
+                if name in gated:
+                    state = open_frames(presence_values(pair["presence"], report["sample_count"]),
+                                        gate_threshold(pair["description"]))
+                    gain = gain_curve(state, report["sample_count"])
+                    gated_target, gated_residual = gate_pair(waves["target"], waves["residual"], gain)
+                    manifest["gates"][name] = gate_record(pair["description"], state)
+                    for role, samples in (("gated_target", gated_target), ("gated_residual", gated_residual)):
+                        write_stream(samples, name, role, {"gate": name})
         write_json(temporary / "manifest.json", manifest)
         # Recheck the actual published artifacts and their provenance, including the mix copy.
         read_bundle(temporary / "manifest.json", source_hash)
