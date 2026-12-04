@@ -5,6 +5,19 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.30.1] - 2026-12-04
+
+### Changed
+
+- The SAM worker README records real CUDA out-of-memory recovery on Blackwell. A
+  memory-fraction cap forced the error mid-chunk, and the resumed song run reused the finished
+  chunk and prompt checkpoint and matched an uninterrupted run (16 of 18 WAVs bitwise, the
+  interrupted prompt within -126 dBFS).
+- It also records presence thresholds over all MUSDB18 tracks (134 with standard cases) and bass
+  prompts on natural mix windows grouped by which stems play. `low bass notes` fires on
+  drums-and-guitar sections without bass far less often than `bass guitar playing` (16-19%
+  against 42-48%). The pooled vocal threshold is 0.40 against 0.36 in use. No default changes.
+
 ## [0.30.0] - 2026-12-03
 
 ### Changed
@@ -1097,7 +1110,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.30.1...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1172,3 +1185,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.29.0]: https://github.com/njhoffman/harmonic/tree/v0.29.0
 [0.29.1]: https://github.com/njhoffman/harmonic/tree/v0.29.1
 [0.30.0]: https://github.com/njhoffman/harmonic/tree/v0.30.0
+[0.30.1]: https://github.com/njhoffman/harmonic/tree/v0.30.1

@@ -615,6 +615,79 @@ check, median 54-58% of input) and present gains are 0.92-0.93. The listening pa
 those six sets and for `low bass notes`' two worst false alarms and misses (`sets.py`,
 `listen.py`). The default stays `bass guitar playing` until the packet is heard.
 
+### Real CUDA OOM recovery (2026-12-04)
+
+A 3-chunk plan (56 s of Raft Monk - Tiring from 60 s, default prompts) ran three times on one
+Blackwell host (`data/aws-gpu/thresholds-oom/`, `oom_check.py`): once uninterrupted, once under
+`oom_wrapper.py`, and once resumed with plain `worker.py run-song` into the interrupted output.
+The wrapper leaves `worker.py` unchanged (same code hash and run binding). After the fifth
+presence measurement (chunk 2, prompt 2) it empties the CUDA cache and calls
+`torch.cuda.set_per_process_memory_fraction` with the allocated memory plus 512 MiB (20.9 of
+95 GiB). The next separation failed with a real `torch.OutOfMemoryError` ("CUDA out of memory.
+Tried to allocate 236.00 MiB ... 20.89 GiB allowed") and the worker exited 1.
+
+The failed output held chunk 000000 complete, chunk 2's `vocals` prompt checkpoint and no scratch
+directory. The resume reused chunk 000000 and the `vocals` checkpoint and measured and separated
+only the 5 remaining prompts (9 uninterrupted). 16 of the 18 chunk WAVs are bitwise equal to the
+uninterrupted run. Chunk 000001 `drums`, the prompt the OOM interrupted, differs by at most
+4.8e-7 (about -126 dBFS), within the recorded `bitwise_determinism_guaranteed: false`.
+Model setup took 51 s of the 66 s resume.
+
+### Presence thresholds over all MUSDB18 tracks (2026-12-04)
+
+Two more Blackwell runs used the production prompts plus `low bass notes` on the standard
+non-context cases (mix, vocal-only, accompaniment-only, no-drums, no-bass, instrumental):
+- the 30 unused test tracks (`data/aws-gpu/thresholds-oom/`, 132 jobs from 28 tracks, 1318 s);
+- the 100 train tracks (`data/aws-gpu/train-bass/`, 499 standard jobs plus 141 natural-window
+  jobs, 6127 s, about 2 h 10 min on the instance).
+Tracks with no fully active core or instrumental window give no standard jobs. Three train tracks
+share one slug and were prepared as separate runs. Pooled with the wide and bass runs, the
+standard cases cover 134 tracks (`train-bass/pool.py`, `pool.json`; best balanced-accuracy
+threshold, 90% range from a 1000-draw bootstrap that resamples whole tracks):
+
+| Prompt | AUC test / train | Pooled threshold (90%) | Current | Current on natural windows (present / absent recall) |
+| --- | --- | --- | --- | --- |
+| singing voice | 0.981 / 0.976 | 0.40 (0.38-0.44) | 0.36 | 0.93 / 0.96 |
+| drums playing | 0.992 / 0.993 | 0.18 (0.14-0.24) | 0.16 | 0.92 / 0.93 |
+| bass guitar playing | 0.878 / 0.907 | 0.56 (0.42-0.72) | 0.34 | 0.93 / 0.73 |
+| low bass notes | 0.940 / 0.951 | 0.60 (0.48-0.68) | 0.46 | 0.92 / 0.92 |
+
+Natural windows (`train-bass/select.py`) are 10 s cut from the real mix of 97 train tracks, picked
+by which stems play: bass, drums, other, vocals (b, d, o, v). A stem plays in at least 8 of the 10
+seconds above -40 dB and is silent below -50 dB in every second. MUSDB18 has no guitar stem, so
+"other" (guitars, keys, synths, strings) only approximates guitar. Bass without "other" barely
+occurs in real mixes (bv none, bd one track, b one, bdv four), so `con-` windows sum only those
+stems where each plays. Share of windows above the threshold (`bass guitar playing` 0.34 / 0.56,
+`low bass notes` 0.46 / 0.60):
+
+| Configuration | Bass | Windows | bass guitar playing | low bass notes |
+| --- | --- | --- | --- | --- |
+| drums + other (`nat-do`) | absent | 100 | 0.48 / 0.32 | 0.19 / 0.15 |
+| drums + other + vocals (`nat-dov`) | absent | 120 | 0.42 / 0.29 | 0.16 / 0.07 |
+| other + vocals (`nat-ov`) | absent | 120 | 0.23 / 0.02 | 0.00 / 0.00 |
+| other only (`nat-o`) | absent | 120 | 0.11 / 0.02 | 0.03 / 0.03 |
+| drums only / drums + vocals | absent | 50 | 0.08 / 0.00 | 0.00 / 0.00 |
+| full mix (`nat-bdov`) | present | 120 | 0.99 / 0.94 | 0.98 / 0.90 |
+| bass + drums + other (`nat-bdo`) | present | 120 | 0.95 / 0.95 | 0.88 / 0.86 |
+| bass + other + vocals (`nat-bov`) | present | 120 | 0.78 / 0.57 | 0.82 / 0.76 |
+| bass + other (`nat-bo`) | present | 60 | 0.85 / 0.72 | 0.90 / 0.80 |
+| bass + drums + vocals (`nat-bdv`) | present | 40 | 0.80 / 0.70 | 0.72 / 0.70 |
+| bass + vocals (`con-bv`) | present | 120 | 1.00 / 0.97 | 0.98 / 0.93 |
+| bass + drums (`con-bd`) | present | 110 | 0.91 / 0.86 | 0.89 / 0.87 |
+| bass alone (`con-b`) | present | 110 | 0.91 / 0.83 | 0.92 / 0.88 |
+
+- **Vocals and drums:** thresholds are stable across test, train and natural windows. 0.40 for
+  `singing voice` trades 0.01 present recall for 0.01 absent recall; 0.16 for drums is inside its
+  range.
+- **`bass guitar playing`:** its threshold is unstable. It fires on drums with guitars or keys and
+  no bass in 42-48% of windows at 0.34.
+- **`low bass notes`:** cuts those false alarms to 16-19% at 0.46 and to 7-15% at 0.60, never fires
+  on other + vocals, and keeps bass-present recall within a few points.
+- **Misses:** on Black Bloc - If You Want Success (`nat-bd`, 178 s) and Triviul - Dorothy
+  (`nat-bdv`, 6 s) both prompts read the labelled bass as absent (0.13 and 0.39).
+- **False alarms:** North To Alaska - All The Same (`nat-do`, 86 s) fires 0.70 with no bass stem.
+  "Other" may hold a bass-register synth or keys there; listen before treating it as a false alarm.
+
 ### Automated vocal benchmark
 
 Prepare three 48 kHz jobs from equally long reference stems with a common

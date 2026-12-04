@@ -166,6 +166,9 @@ Local evidence is ignored by Git. See the
   213.8-214.0, 216.0-216.6, 294.7-295.9 s). **Owner listening pending:**
   `data/aws-gpu/vocal-prompt-song/gate-review/` (`listening/gate-review.m3u`,
   `listening-notes.md`) on Minerva and Charon.
+  Over 134 MUSDB18 tracks (2026-12-04) the best `singing voice` threshold is
+  0.40 (90% 0.38-0.44; 0.36 now) and `drums playing` 0.18 (0.14-0.24; 0.16
+  now). Consider 0.40 for vocals with the gate review.
 - [ ] **Even out chunk-to-chunk bleed in vocal targets** (p2) [test]
   The Billie Jean `singing voice` 20s target keeps differing amounts of bass,
   keyboard and drums from one chunk to the next (owner, 2026-12-03). A
@@ -269,6 +272,14 @@ Local evidence is ignored by Git. See the
   `listening/review.m3u` (10 sets). Then decide whether `low bass notes`
   replaces `bass guitar playing` in `DEFAULT_TARGETS` (new jobs, new
   thresholds) and whether bass can leave `low_confidence`.
+  **All MUSDB18 tracks (2026-12-04):** over 134 tracks (standard cases) the
+  `low bass notes` threshold is 0.60 (90% 0.48-0.68; AUC 0.947) and `bass
+  guitar playing` 0.56 (0.42-0.72; AUC 0.898). On natural 10 s windows with
+  drums and guitars/keys but no bass, `bass guitar playing` fires in 42-48% at
+  0.34 and `low bass notes` in 16-19% at 0.46, 7-15% at 0.60
+  (workers/sam_audio/README.md). Before deciding, check by ear: Black Bloc 178 s
+  and Triviul - Dorothy 6 s (bass missed), North To Alaska 86 s (fires, no bass
+  stem).
 - [x] **Keep chunk-edge presence out of stitched songs** (p2) [feature]
   `singing voice` presence misses 27% of first-second vocal windows of a job
   against 7% inside (wide run, 2026-12-03). `stitch_presence` in `sam_chunks.py`
@@ -450,8 +461,11 @@ Local evidence is ignored by Git. See the
 - [ ] **Evaluate finer checkpoints and OOM recovery** (p2) [feature]
   Per-prompt checkpoints now atomically preserve completed target/residual pairs,
   validate their run binding and audio on resume, and skip completed prompts.
-  Synthetic interruption/OOM recovery is tested. Validate real CUDA OOM recovery
-  and account for startup/model scratch outside the bound output.
+  Synthetic interruption/OOM recovery is tested. Real CUDA OOM recovery passed
+  on Blackwell (2026-12-04, memory-fraction cap mid-chunk: chunk and prompt
+  checkpoints reused, 16/18 WAVs bitwise equal, the interrupted prompt within
+  -126 dBFS; workers/sam_audio/README.md). Remaining: account for
+  startup/model scratch outside the bound output.
 - [x] **Keep Python and native provenance validation in agreement** (p2) [test]
   Shared full-song bundle fixtures verify that both readers reject missing chunk
   indices, invalid job/model/worker hashes, mismatched run bindings, malformed
@@ -660,7 +674,7 @@ Local evidence is ignored by Git. See the
   unfinished chunk. Restart verifies job/run identity, prompt, WAV checksums,
   lengths, levels, and reconstruction statistics, then reruns only unfinished
   prompts. Synthetic interruption/OOM and checkpoint-corruption cases pass.
-  Real GPU OOM recovery remains an open validation item above.
+  Real GPU OOM recovery passed on 2026-12-04 (see the open item above).
 
 - [x] **Reduce full-song stitching scratch memory without changing audio** (p2) [perf]
   Chunk-sized float64 overlap-add, direct mono plan loading, blockwise statistics,
