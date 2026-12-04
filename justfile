@@ -95,6 +95,10 @@ sam-vocal-control job result: sync
 sam-musdb-prepare archive output +tracks: sync
     {{ quote(python) }} -m harmonic_analysis.sam_cli prepare-musdb "$1" --output "$2" "${@:3}"
 
+# Copy a prepared MUSDB run with another target set; options: --target NAME=STEM:PROMPT (repeat), --case CASE.
+sam-musdb-retarget run output +options: sync
+    {{ quote(python) }} -m harmonic_analysis.sam_cli retarget-musdb "$1" --output "$2" "${@:3}"
+
 # Score validated MUSDB results: lag-aligned multi-target gains, dropouts, and absence checks.
 sam-musdb-score run results output: sync
     {{ quote(python) }} -m harmonic_analysis.sam_cli score-musdb {{ quote(run) }} {{ quote(results) }} --output {{ quote(output) }}

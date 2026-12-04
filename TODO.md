@@ -248,12 +248,17 @@ Local evidence is ignored by Git. See the
   first-second misses are model errors at the job start; in set 17 a faint voice
   appears about 2 s after the flagged second, so that window is a false alarm
   next to a brief real vocal.
-- [ ] **Find a bass presence prompt that does not fire on guitar** (p2) [test]
+- [~] **Find a bass presence prompt that does not fire on guitar** (p2) [test]
   Owner listening (2026-12-03) heard guitar in every absent-bass target that
   `bass guitar playing` presence scored 0.66-0.99 (sets 6, 9, 12, 25, 26). Score
   alternative presence prompts ("bass", "bass line", "electric bass", "low bass
   notes") on the wide run's no-bass and mix jobs (presence only, no separation)
   and compare AUC and absent recall with `just sam-musdb-analyze`. Needs the GPU host.
+  **Prepared (v0.29.0):** `just sam-musdb-retarget` copied the wide run's 90
+  non-context jobs with `bass guitar playing` (baseline), `bass`, `bass line`,
+  `electric bass` and `low bass notes` into `data/aws-gpu/bass-prompts/prepared/`.
+  Presence is measured inside separation, so the run separates too (about 17
+  GPU-minutes; the clips also allow listening for guitar fill-in).
 - [x] **Keep chunk-edge presence out of stitched songs** (p2) [feature]
   `singing voice` presence misses 27% of first-second vocal windows of a job
   against 7% inside (wide run, 2026-12-03). `stitch_presence` in `sam_chunks.py`

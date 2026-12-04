@@ -97,6 +97,13 @@ def main() -> int:
     musdb_prepare.add_argument("archive", type=Path, help="musdb18.zip with *.stem.mp4 members")
     musdb_prepare.add_argument("tracks", nargs="+", help="Track names as stored in the zip, without .stem.mp4")
     musdb_prepare.add_argument("--output", required=True, type=Path, help="New run directory")
+    musdb_retarget = commands.add_parser(
+        "retarget-musdb", help="Copy a prepared MUSDB run with another target set (new jobs, same PCM)")
+    musdb_retarget.add_argument("run", type=Path)
+    musdb_retarget.add_argument("--target", action="append", required=True, metavar="NAME=STEM:PROMPT",
+                                help="Repeat for each target, e.g. --target 'bass_line=bass:bass line'")
+    musdb_retarget.add_argument("--case", action="append", help="Keep only this case (repeatable; default all)")
+    musdb_retarget.add_argument("--output", required=True, type=Path, help="New run directory")
     musdb_score = commands.add_parser("score-musdb", help="Score validated MUSDB results (lag-aligned, multi-target)")
     musdb_score.add_argument("run", type=Path)
     musdb_score.add_argument("results", type=Path, help="Directory of per-job result directories")
@@ -153,6 +160,12 @@ def main() -> int:
             from .sam_musdb import prepare as prepare_musdb
             path = prepare_musdb(arguments.archive, arguments.tracks, arguments.output)
             print(f"🟢 Saved MUSDB benchmark run: {path}")
+        elif arguments.command == "retarget-musdb":
+            from .sam_musdb import parse_target, retarget
+            targets = [parse_target(spec) for spec in arguments.target]
+            path = retarget(arguments.run, arguments.output, targets, cases=arguments.case, log=lambda line: None)
+            jobs = len(json.loads((path / "manifest.json").read_text())["jobs"])
+            print(f"🟢 Saved {jobs} retargeted jobs ({len(targets)} targets): {path}")
         elif arguments.command == "score-musdb":
             from .sam_musdb import score, summary_lines
             summary = score(arguments.run, arguments.results, arguments.output)

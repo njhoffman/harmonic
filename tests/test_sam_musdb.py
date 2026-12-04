@@ -56,7 +56,7 @@ def write_results(run, manifest, results, estimate_for, presence_for=None):
         output = results / job_name
         output.mkdir(parents=True)
         pairs = {}
-        for target in musdb.TARGETS:
+        for target in job["targets"]:
             estimate = np.asarray(estimate_for(job_name, target, mono), "<f4")
             pair = save_pair(output, target, estimate, (mono - estimate).astype("<f4"), mono, padding_limit=0)
             pair["description"] = job["targets"][target]
@@ -446,6 +446,98 @@ class AnalyzeTests(unittest.TestCase):
         analysis = json.loads(output.read_text())
         self.assertEqual(analysis["presence"], self.analysis["presence"])
         self.assertEqual(analysis["context"]["drums"]["best_count"], {"10s": 1})
+
+
+class RetargetTests(unittest.TestCase):
+    """A prepared run copied with alternative prompts keeps its PCM, and scoring follows its expected stems."""
+
+    TARGETS = [("bass_guitar", "bass", "bass guitar playing"), ("bass_line", "bass", "bass line")]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.temporary = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.temporary.name)
+        cls.stems = synthetic_stems()
+        cls.source, cls.original = build_run(cls.root, cls.stems)
+        cls.run_dir = musdb.retarget(cls.source, cls.root / "bass", cls.TARGETS, cases=["mix", "no-bass"],
+                                     log=lambda line: None)
+        cls.manifest = musdb.load_manifest(cls.run_dir)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temporary.cleanup()
+
+    def test_jobs_keep_their_pcm_and_carry_the_new_prompts(self):
+        self.assertEqual(sorted(self.manifest["jobs"]), ["test-artist-song-mix", "test-artist-song-no-bass"])
+        self.assertEqual(self.manifest["targets"], {"bass_guitar": "bass guitar playing", "bass_line": "bass line"})
+        self.assertEqual(musdb.target_stems(self.manifest), {"bass_guitar": "bass", "bass_line": "bass"})
+        self.assertEqual(self.manifest["retargeted_from"]["targets"], musdb.TARGETS)
+        for name in self.manifest["jobs"]:
+            old, old_pcm = load_job(self.source / "jobs" / name / "job.json")
+            new, new_pcm = load_job(self.run_dir / "jobs" / name / "job.json")
+            np.testing.assert_array_equal(new_pcm, old_pcm)
+            self.assertEqual((new["source"], new["start_sample"], new["seed"]),
+                             (old["source"], old["start_sample"], old["seed"]))
+            self.assertEqual(new["targets"], self.manifest["targets"])
+        bass = self.run_dir / "references" / "test-artist-song" / "bass.npy"
+        np.testing.assert_array_equal(np.load(bass), np.load(self.source / "references" / "test-artist-song" / "bass.npy"))
+
+    def test_scoring_and_presence_follow_the_expected_stems(self):
+        def estimate(job_name, target, mono):
+            meta = self.manifest["jobs"][job_name]
+            if "bass" not in meta["stems"]:
+                return mono * 0.5  # fill-in, as SAM does for an absent target
+            start, count = meta["start_sample"], meta["sample_count"]
+            return self.stems["bass"][start:start + count].mean(axis=1)
+
+        def presence(job_name, target, frames):
+            return np.full(frames, 0.9 if "bass" in self.manifest["jobs"][job_name]["stems"] else 0.1)
+
+        with tempfile.TemporaryDirectory() as directory:
+            results = Path(directory) / "results"
+            write_results(self.run_dir, self.manifest, results, estimate, presence)
+            summary = musdb.score(self.run_dir, results, Path(directory) / "scores")
+            for target in ("bass_guitar", "bass_line"):
+                self.assertAlmostEqual(summary["jobs"]["test-artist-song-mix"][target]["expected_gain_in_target"],
+                                       1, places=4)
+                self.assertFalse(summary["jobs"]["test-artist-song-no-bass"][target]["absent_pass"])
+            analysis = musdb.analyze(self.run_dir, results, Path(directory) / "scores")
+            self.assertEqual(list(analysis["presence"]), ["bass_guitar", "bass_line"])
+            self.assertEqual(analysis["presence"]["bass_line"]["auc"], 1.0)
+            self.assertEqual(analysis["separation"]["bass_line"]["absent_targets"], 1)
+            self.assertEqual(analysis["vocal_prompts_by_group"], {})
+            self.assertTrue(any("bass_line" in line for line in musdb.analysis_lines(analysis)))
+
+    def test_bad_target_sets_and_cases_are_refused(self):
+        for spec in ("bass", "bass=keys:bass line", "bass=bass:", "=bass:bass"):
+            with self.assertRaisesRegex(ValueError, "NAME=STEM:PROMPT"):
+                musdb.parse_target(spec)
+        self.assertEqual(musdb.parse_target("low=bass:low bass notes"), ("low", "bass", "low bass notes"))
+        for targets, cases, message in ((self.TARGETS, ["mix", "karaoke"], "Cases not in the run: karaoke"),
+                                        (self.TARGETS * 2, None, "distinct"),
+                                        ([("Bass", "bass", "bass")], None, "short lowercase name")):
+            with self.assertRaisesRegex(ValueError, message):
+                musdb.retarget(self.source, self.root / "refused", targets, cases=cases, log=lambda line: None)
+        self.assertFalse((self.root / "refused").exists())
+        custom = {**self.original, "targets": {"x": "bass line"}}
+        with self.assertRaisesRegex(ValueError, "no expected stems"):
+            musdb.target_stems({k: v for k, v in custom.items() if k != "expected"})
+        with self.assertRaisesRegex(ValueError, "do not match"):
+            musdb.target_stems(custom)
+        self.assertEqual(musdb.target_stems({"targets": musdb.TARGETS}), musdb.EXPECTED)  # archived runs
+
+    def test_command_line_retargets_and_refuses_overwrites(self):
+        cli = [sys.executable, "-m", "harmonic_analysis.sam_cli", "retarget-musdb", self.source,
+               "--target", "low=bass:low bass notes", "--case", "accompaniment-only", "--case", "vocal-only",
+               "--output", self.root / "cli"]
+        for expected in (0, 1):
+            result = subprocess.run(cli, capture_output=True, text=True, timeout=300)
+            self.assertEqual(result.returncode, expected, result.stderr)
+        self.assertIn("already exists", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        manifest = musdb.load_manifest(self.root / "cli")
+        self.assertEqual({m["case"] for m in manifest["jobs"].values()}, {"accompaniment-only", "vocal-only"})
+        self.assertEqual(manifest["expected"], {"low": "bass"})
 
 
 if __name__ == "__main__":

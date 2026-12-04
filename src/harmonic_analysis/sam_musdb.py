@@ -17,8 +17,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import zipfile
@@ -27,7 +29,7 @@ import numpy as np
 
 from .sam_benchmark import _gains
 from .sam_jobs import (SAMPLE_RATE, digest, load_job, new_directory, presence_values, read_wave, refuse_existing,
-                       save_job, validate_presence, validate_result, write_json)
+                       save_job, check_targets, validate_presence, validate_result, write_json)
 
 MANIFEST_KIND = "harmonic.musdb-run.v1"
 SCORE_KIND = "harmonic.musdb-benchmark.v1"
@@ -101,6 +103,18 @@ def _pcm_sha256(pcm: np.ndarray) -> str:
     return hashlib.sha256(memoryview(np.ascontiguousarray(pcm)).cast("B")).hexdigest()
 
 
+def target_stems(manifest: dict) -> dict[str, str]:
+    """Target name -> the stem it should extract. Runs prepared before `expected` existed use the default set."""
+    expected = manifest.get("expected")
+    if expected is None:
+        if manifest.get("targets", TARGETS) != TARGETS:
+            raise ValueError("The run has custom targets but no expected stems")
+        return dict(EXPECTED)
+    if set(expected) != set(manifest["targets"]) or not set(expected.values()) <= set(STEMS):
+        raise ValueError("The run's expected stems do not match its targets")
+    return dict(expected)
+
+
 def write_track(run: Path, manifest: dict, name: str, member: str, member_sha256: str,
                 stems: dict[str, np.ndarray], *, provenance: bool = True) -> int:
     """Write one track's references and jobs into an open run directory; return the job count.
@@ -130,15 +144,64 @@ def write_track(run: Path, manifest: dict, name: str, member: str, member_sha256
             source["stems"] = {stem: identities[stem] for stem in included}
         job = f"{track}-{case}"
         save_job(np.ascontiguousarray(full[start:start + seconds * SECOND]), run / "jobs" / job,
-                 source=source, start_sample=start, targets=TARGETS)
+                 source=source, start_sample=start, targets=manifest["targets"])
         manifest["jobs"][job] = {"track": track, "case": case, "stems": included,
                                  "start_sample": start, "sample_count": seconds * SECOND}
     return len(cases)
 
 
 def new_manifest(archive_name: str) -> dict:
-    return {"kind": MANIFEST_KIND, "archive": archive_name, "targets": TARGETS, "active_db": ACTIVE_DB,
-            "tracks": {}, "jobs": {}}
+    return {"kind": MANIFEST_KIND, "archive": archive_name, "targets": TARGETS, "expected": EXPECTED,
+            "active_db": ACTIVE_DB, "tracks": {}, "jobs": {}}
+
+
+def parse_target(spec: str) -> tuple[str, str, str]:
+    """NAME=STEM:PROMPT, e.g. `bass_line=bass:bass line`."""
+    name, _, rest = spec.partition("=")
+    stem, _, prompt = rest.partition(":")
+    if not name or stem not in STEMS or not prompt.strip():
+        raise ValueError(f"Expected NAME=STEM:PROMPT with STEM one of {', '.join(STEMS)}: {spec!r}")
+    return name, stem, prompt.strip()
+
+
+def retarget(run: Path, output: Path, targets: list[tuple[str, str, str]], *,
+             cases: list[str] | None = None, log=print) -> Path:
+    """Copy a prepared run with another target set (same PCM, sources, starts and seeds).
+
+    References are hard-linked when the filesystem allows it. `cases` keeps only those
+    cases (all when omitted). The result needs a new GPU run: results are bound to job hashes.
+    """
+    refuse_existing(output)
+    manifest = load_manifest(run)
+    prompts = {name: prompt for name, _, prompt in targets}
+    if len(prompts) != len(targets):
+        raise ValueError("Target names must be distinct")
+    check_targets(prompts)
+    jobs = {name: meta for name, meta in sorted(manifest["jobs"].items()) if cases is None or meta["case"] in cases}
+    unknown = sorted(set(cases or ()) - {meta["case"] for meta in manifest["jobs"].values()})
+    if unknown or not jobs:
+        raise ValueError("No jobs selected" if not unknown else "Cases not in the run: " + ", ".join(unknown))
+    retargeted = {**manifest, "targets": prompts, "expected": {name: stem for name, stem, _ in targets},
+                  "jobs": jobs, "retargeted_from": {"manifest_sha256": digest(run / "manifest.json"),
+                                                    "targets": manifest["targets"]}}
+    tracks = sorted({meta["track"] for meta in jobs.values()})
+    retargeted["tracks"] = {track: manifest["tracks"][track] for track in tracks}
+    with new_directory(output) as destination:
+        for track in tracks:
+            (destination / "references" / track).mkdir(parents=True)
+            for stem in STEMS:
+                source = run / "references" / track / f"{stem}.npy"
+                try:
+                    os.link(source, destination / "references" / track / f"{stem}.npy")
+                except OSError:
+                    shutil.copyfile(source, destination / "references" / track / f"{stem}.npy")
+        for index, (name, meta) in enumerate(jobs.items(), 1):
+            job, pcm = load_job(run / "jobs" / name / "job.json")
+            save_job(np.ascontiguousarray(pcm), destination / "jobs" / name, source=job["source"],
+                     start_sample=job["start_sample"], targets=prompts, seed=job["seed"])
+            log(f"{index}/{len(jobs)} {name}")
+        write_json(destination / "manifest.json", retargeted)
+    return output.resolve()
 
 
 def prepare(archive: Path, names: list[str], output: Path, *, log=print) -> Path:
@@ -210,7 +273,8 @@ def _reference_stems(run: Path, track: str, cache: dict) -> dict[str, np.ndarray
     return cache[track]
 
 
-def score_job(run: Path, results: Path, job_name: str, meta: dict, cache: dict) -> dict:
+def score_job(run: Path, results: Path, job_name: str, meta: dict, cache: dict,
+              expected_stems: dict[str, str] | None = None) -> dict:
     job_path = run / "jobs" / job_name / "job.json"
     report = validate_result(job_path, results / job_name)
     job, pcm = load_job(job_path)
@@ -225,7 +289,7 @@ def score_job(run: Path, results: Path, job_name: str, meta: dict, cache: dict) 
     quiet = sorted(s for s, r in refs.items() if rms(r) <= floor)
     refs = {s: r for s, r in refs.items() if rms(r) > floor}
     targets = {}
-    for target, expected in EXPECTED.items():
+    for target, expected in (expected_stems or EXPECTED).items():
         directory = results / job_name
         for role in ("target", "residual"):
             # validate_result hashed these files; refuse ones replaced since then.
@@ -284,7 +348,7 @@ def score(run: Path, results: Path, output: Path) -> dict:
     manifest = load_manifest(run)
     scores, summary, cache = {}, {"absent_limit": ABSENT_LIMIT, "jobs": {}}, {}
     for job_name, meta in sorted(manifest["jobs"].items()):
-        scores[job_name] = score_job(run, results, job_name, meta, cache)
+        scores[job_name] = score_job(run, results, job_name, meta, cache, target_stems(manifest))
         summary["jobs"][job_name] = {t: summary_row(e) for t, e in scores[job_name]["targets"].items()}
     with new_directory(output) as destination:
         for name, value in scores.items():
@@ -323,7 +387,7 @@ def compare_context(run: Path, results: Path) -> dict:
             return read_wave(results / f"{track}-{job}" / f"{target}-{role}.wav")[offset:offset + n]
 
         rows = {}
-        for target, stem in EXPECTED.items():
+        for target, stem in target_stems(manifest).items():
             configs = {}
             for label, pieces in {
                 "10s": [("mix-ctx10a", 0), ("mix-ctx10b", 0)],
@@ -398,7 +462,7 @@ def presence_windows(run: Path, results: Path, groups: dict[str, str] | None = N
             raise ValueError(f"{job_name}: report is for a different job")
         if not validate_presence(report, count):
             raise ValueError(f"{job_name}: the result has no presence probabilities")
-        for target, family in EXPECTED.items():
+        for target, family in target_stems(manifest).items():
             presence = report["pairs"][target]["presence"]
             probabilities = presence_values(presence, count).astype(np.float64)
             frame = presence["frame_samples"]
@@ -416,7 +480,7 @@ def presence_windows(run: Path, results: Path, groups: dict[str, str] | None = N
 
 def presence_summary(windows: list[dict]) -> dict:
     summary = {}
-    for target in EXPECTED:
+    for target in dict.fromkeys(w["target"] for w in windows):
         rows = [w for w in windows if w["target"] == target]
         scores, labels = [w["mean_probability"] for w in rows], [w["present"] for w in rows]
         entry = {"windows": len(rows), "present": int(sum(labels)), "auc": auc(scores, labels),
@@ -436,7 +500,8 @@ def _median(values):
 
 def separation_summary(jobs: dict) -> dict:
     """Absent-target fill-in and present-target gains from a score-musdb summary."""
-    absent, present = {t: [] for t in EXPECTED}, {t: [] for t in EXPECTED}
+    names = list(dict.fromkeys(t for rows in jobs.values() for t in rows))
+    absent, present = {t: [] for t in names}, {t: [] for t in names}
     for rows in jobs.values():
         for target, row in rows.items():
             if row["absent_pass"] is None:
@@ -453,7 +518,7 @@ def separation_summary(jobs: dict) -> dict:
                 "present_targets": len(present[t]),
                 "present_gain_median": _median(present[t]),
                 "present_gain_p10": float(np.percentile(present[t], 10)) if present[t] else None}
-            for t in EXPECTED}
+            for t in names}
 
 
 def prompt_summary(manifest: dict, jobs: dict, groups: dict[str, str] | None = None) -> dict:
@@ -464,7 +529,7 @@ def prompt_summary(manifest: dict, jobs: dict, groups: dict[str, str] | None = N
         if meta["case"] != "mix":
             continue
         group = (groups or {}).get(meta["track"], "all")
-        for target in VOCAL_PROMPTS:
+        for target in (t for t in VOCAL_PROMPTS if t in rows):
             prompts.setdefault(group, {}).setdefault(target, []).append(rows[target]["expected_gain_in_target"])
     return {g: {t: _median([v for v in values if v is not None]) for t, values in targets.items()}
             for g, targets in prompts.items()}

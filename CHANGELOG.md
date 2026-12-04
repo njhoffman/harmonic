@@ -5,6 +5,16 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-03
+
+### Added
+
+- `harmonic-sam retarget-musdb RUN --target NAME=STEM:PROMPT ... [--case CASE ...] --output DIR`
+  (`just sam-musdb-retarget`) copies a prepared MUSDB18 run with another prompt set, so other
+  prompts can be benchmarked on the same excerpts without the MUSDB18 zip. The run manifest
+  records which stem each target should extract (`expected`); scoring, context and analysis
+  follow it. Runs prepared earlier keep the default five prompts.
+
 ## [0.28.2] - 2026-12-03
 
 ### Fixed
@@ -1069,7 +1079,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.28.2...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.29.0...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1141,3 +1151,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.28.0]: https://github.com/njhoffman/harmonic/tree/v0.28.0
 [0.28.1]: https://github.com/njhoffman/harmonic/tree/v0.28.1
 [0.28.2]: https://github.com/njhoffman/harmonic/tree/v0.28.2
+[0.29.0]: https://github.com/njhoffman/harmonic/tree/v0.29.0

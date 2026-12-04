@@ -715,6 +715,21 @@ context-length medians. `--selection` takes a file whose `reasons` map track
 names to groups; without it every track is in `all`. Presence records are
 checked against their provenance and checksums. Every output must be new.
 
+To try other prompts on the same material without the zip, copy a prepared run
+with another target set (since v0.29.0):
+
+```sh
+just sam-musdb-retarget data/musdb/run data/musdb/bass-run \
+  --target 'bass_guitar=bass:bass guitar playing' --target 'bass_line=bass:bass line' \
+  --case mix --case no-bass
+```
+
+Each `--target NAME=STEM:PROMPT` names the stem the prompt should extract; the
+manifest stores these as `expected`, and score, context and analyze read them
+from there (runs without `expected` use the default five prompts). Jobs keep
+their PCM, source, start and seed; references are hard-linked. `--case` keeps
+only those cases. The new jobs have new hashes, so they need a new GPU run.
+
 From the re-downloaded zip (md5 verified), the commands reproduce the archived
 run exactly:
 
