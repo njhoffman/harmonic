@@ -152,6 +152,19 @@ tp := if env_var_or_default("HOME", "") != "" { if path_exists(env_var("HOME") /
 test: build
     @{{ if tp == "" { "python3 scripts/run_status.py 'Running tests'" } else { tp } }} {{ quote(python) }} -m unittest discover -s tests -v
 
+# Regenerate the man page, completions and README usage from cli_spec.py.
+help-files:
+    {{ quote(python) }} scripts/help_files.py
+
+# Link `harmonic` into ~/.local/bin; install its man page and zsh/bash completions.
+install-cli: sync
+    mkdir -p ~/.local/bin ~/.local/share/man/man1 ~/.local/share/zsh/site-functions ~/.local/share/bash-completion/completions
+    ln -sfn {{ quote(justfile_directory() / ".venv/bin/harmonic") }} ~/.local/bin/harmonic
+    {{ quote(justfile_directory() / ".venv/bin/harmonic") }} manpage > ~/.local/share/man/man1/harmonic.1
+    {{ quote(justfile_directory() / ".venv/bin/harmonic") }} completion zsh > ~/.local/share/zsh/site-functions/_harmonic
+    {{ quote(justfile_directory() / ".venv/bin/harmonic") }} completion bash > ~/.local/share/bash-completion/completions/harmonic
+    @echo "🟢 Installed harmonic, its man page and completions (new zsh shells: rm ~/.zcompdump* if _harmonic is not found)"
+
 # Install the web interface's locked packages (Node.js and npm required).
 web-install:
     cd web && npm ci

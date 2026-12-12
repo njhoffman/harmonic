@@ -11,7 +11,7 @@ import shlex
 import sqlite3
 import sys
 
-from . import __version__
+from .command import alias
 from .analysis import PIPELINE, SAMPLE_RATE, analyze, decode_audio, sha256_file
 from .bundle import read_bundle
 from .terminal import Progress, colors_enabled
@@ -139,18 +139,11 @@ def list_tracks(database: Path = DEFAULT_DATABASE) -> list[dict]:
         return result
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", "-v", action="version", version=f"%(prog)s {__version__}")
-    parser.add_argument("--database", type=Path, default=DEFAULT_DATABASE, help="SQLite catalog (default: %(default)s)")
-    commands = parser.add_subparsers(dest="command", required=True)
-    importer = commands.add_parser("import", help="Reuse verified analysis or analyze a local recording")
-    importer.add_argument("audio", type=Path)
-    importer.add_argument("--bundle", type=Path, help="Register an existing bundle instead of analyzing")
-    importer.add_argument("--json", action="store_true", help="Write machine-readable results to stdout")
-    listing = commands.add_parser("list", help="Show recorded identities and bundle/location references")
-    listing.add_argument("--json", action="store_true", help="Write machine-readable results to stdout")
-    arguments = parser.parse_args()
+# harmonic-catalog is `harmonic catalog` (its options are in cli_spec.py).
+main = alias("catalog")
+
+
+def run(arguments: argparse.Namespace) -> int:
     try:
         if arguments.command == "import":
             result = import_track(arguments.audio, arguments.database, bundle=arguments.bundle, show_progress=True)

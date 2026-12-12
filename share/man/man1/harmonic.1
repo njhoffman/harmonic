@@ -1,0 +1,976 @@
+.TH HARMONIC 1 "" "harmonic" "User Commands"
+.SH NAME
+harmonic \- Offline music analysis, source separation and visual playback
+.SH SYNOPSIS
+.nf
+harmonic COMMAND [switches] [ARGUMENTS]
+.fi
+.SH DESCRIPTION
+Analyze a local recording into a sample\-aligned feature bundle, separate it with SAM Audio on a GPU host, and play it back with graphs and projectM presets.
+.SH COMMANDS
+.SS harmonic analyze
+Extract a recording's original\-mix features into a new bundle.
+.PP
+.nf
+harmonic analyze AUDIO \-\-output=DIR
+.fi
+.PP
+Decodes the recording once and writes spectrum, RMS, peak and onset features on the sample\-based timebase, with checksums of the recording and every artifact. An existing bundle is never modified: name a new output directory.
+.TP
+\fIAUDIO\fR
+Local audio recording (MP3, FLAC, WAV, etc.)
+.TP
+\fB\-\-output=DIR\fR
+New analysis bundle directory
+.PP
+.nf
+  harmonic analyze 'data/tracks/Michael Jackson \- Billie Jean.mp3' \-\-output=data/analysis/billie\-jean\-new
+.fi
+.RS 6
+Analyze Billie Jean into a new bundle
+.RE
+.PP
+.nf
+  harmonic analyze ~/Music/track.flac \-\-output=data/analysis/track
+.fi
+.RS 6
+Analyze another recording into its own bundle
+.RE
+.SS harmonic catalog
+Keep local recording identities and their verified bundles.
+.PP
+.nf
+harmonic catalog [switches] COMMAND [ARGUMENTS]
+.fi
+.PP
+The catalog maps each recording's content hash to the paths it was seen at and to the bundles made from it, so an import reuses verified analysis instead of repeating it.
+.TP
+\fB\-\-database=FILE\fR
+SQLite catalog (default: data/library/catalog.sqlite3)
+.PP
+.nf
+  harmonic catalog list
+.fi
+.RS 6
+Show every recording, its paths and its bundles
+.RE
+.PP
+.nf
+  harmonic catalog import 'data/tracks/Michael Jackson \- Billie Jean.mp3' \-\-bundle=data/analysis/billie\-jean
+.fi
+.RS 6
+Register the existing Billie Jean bundle without analyzing again
+.RE
+.SS harmonic catalog import
+Reuse verified analysis or analyze a local recording.
+.PP
+.nf
+harmonic catalog import AUDIO [switches]
+.fi
+.TP
+\fIAUDIO\fR
+Local audio recording
+.TP
+\fB\-\-bundle=DIR\fR
+Register an existing bundle instead of analyzing
+.TP
+\fB\-\-json\fR
+Write machine\-readable results to stdout
+.TP
+\fB\-\-database=FILE\fR
+SQLite catalog (default: data/library/catalog.sqlite3)
+.PP
+.nf
+  harmonic catalog import 'data/tracks/Michael Jackson \- Billie Jean.mp3' \-\-bundle=data/analysis/billie\-jean
+.fi
+.RS 6
+Register the existing Billie Jean bundle without analyzing again
+.RE
+.PP
+.nf
+  harmonic catalog import 'data/tracks/Michael Jackson \- Billie Jean.mp3' \-\-json
+.fi
+.RS 6
+Import, analyzing if needed, and print JSON
+.RE
+.SS harmonic catalog list
+Show recorded identities and bundle/location references.
+.PP
+.nf
+harmonic catalog list [switches]
+.fi
+.TP
+\fB\-\-json\fR
+Write machine\-readable results to stdout
+.TP
+\fB\-\-database=FILE\fR
+SQLite catalog (default: data/library/catalog.sqlite3)
+.PP
+.nf
+  harmonic catalog list
+.fi
+.RS 6
+Show every recording, its paths and its bundles
+.RE
+.PP
+.nf
+  harmonic catalog list \-\-json
+.fi
+.RS 6
+The same as JSON
+.RE
+.SS harmonic sam
+Prepare, validate, stitch and score SAM Audio separation jobs.
+.PP
+.nf
+harmonic sam COMMAND [ARGUMENTS]
+.fi
+.PP
+Jobs are self\-contained: the GPU worker (workers/sam_audio) needs no original audio. Excerpt jobs are at most 30 seconds; full songs are planned as overlapping chunks and stitched back. Every command that writes refuses an existing output.
+.PP
+.nf
+  harmonic sam prepare 'data/tracks/Michael Jackson \- Billie Jean.mp3' \-\-output=data/sam\-jobs/billie\-jean\-new
+.fi
+.RS 6
+A 10\-second job for the GPU worker
+.RE
+.PP
+.nf
+  harmonic sam validate data/sam\-jobs/billie\-jean data/sam\-results/billie\-jean
+.fi
+.RS 6
+Check returned audio before using its timeline
+.RE
+.PP
+.nf
+  harmonic sam prepare\-song 'data/tracks/Michael Jackson \- Billie Jean.mp3' \-\-output=data/sam\-jobs/billie\-jean\-song\-new
+.fi
+.RS 6
+Plan a full song as overlapping chunks
+.RE
+.PP
+.nf
+  harmonic sam validate\-song data/sam\-jobs/billie\-jean\-song\-v0.12.0/plan.json data/sam\-results/billie\-jean\-song\-v0.12.0
+.fi
+.RS 6
+Check a stitched full\-song separation
+.RE
+.SS harmonic sam prepare
+Write a new self\-contained excerpt job of at most 30 seconds.
+.PP
+.nf
+harmonic sam prepare AUDIO \-\-output=DIR [switches]
+.fi
+.TP
+\fIAUDIO\fR
+Local audio recording
+.TP
+\fB\-\-output=DIR\fR
+New job directory
+.TP
+\fB\-\-start=SECONDS\fR
+Excerpt start in seconds (default: 30)
+.TP
+\fB\-\-duration=SECONDS\fR
+Excerpt length in seconds, at most 30 (default: 10)
+.TP
+\fB\-\-seed=N\fR
+Seed for the separation model (default: 2026)
+.TP
+\fB\-\-target=NAME=DESCRIPTION\fR
+A target prompt; repeat to replace the default vocals, drums and bass prompts
+.PP
+.nf
+  harmonic sam prepare 'data/tracks/Michael Jackson \- Billie Jean.mp3' \-\-output=data/sam\-jobs/billie\-jean\-new
+.fi
+.RS 6
+A 10\-second job from 30 s with the vocals, drums and bass prompts
+.RE
+.PP
+.nf
+  harmonic sam prepare 'data/tracks/Michael Jackson \- Billie Jean.mp3' \-\-output=data/sam\-jobs/billie\-jean\-intro \-\-start=0 \-\-duration=20 \-\-target='vocals=singing voice'
+.fi
+.RS 6
+Only the vocal prompt, over the intro
+.RE
+.SS harmonic sam inspect
+Verify a prepared job without torch, authentication or audio.
+.PP
+.nf
+harmonic sam inspect JOB
+.fi
+.TP
+\fIJOB\fR
+Job directory or its job.json
+.PP
+.nf
+  harmonic sam inspect data/sam\-jobs/billie\-jean
+.fi
+.RS 6
+Check the job and print it as JSON
+.RE
+.SS harmonic sam validate
+Verify a result's identity, float WAVs and exact sample counts.
+.PP
+.nf
+harmonic sam validate JOB RESULT
+.fi
+.TP
+\fIJOB\fR
+Job directory or its job.json
+.TP
+\fIRESULT\fR
+Result directory from the GPU worker
+.PP
+.nf
+  harmonic sam validate data/sam\-jobs/billie\-jean data/sam\-results/billie\-jean
+.fi
+.RS 6
+Check returned audio before using its timeline
+.RE
+.SS harmonic sam features
+Add validated SAM target/residual features to a mix bundle.
+.PP
+.nf
+harmonic sam features MIX JOB RESULT \-\-output=DIR [switches]
+.fi
+.TP
+\fIMIX\fR
+Original\-mix bundle
+.TP
+\fIJOB\fR
+Job directory or its job.json
+.TP
+\fIRESULT\fR
+Validated result directory
+.TP
+\fB\-\-output=DIR\fR
+New source feature bundle
+.TP
+\fB\-\-audio=FILE\fR
+Relocated original recording; its checksum must match
+.PP
+.nf
+  harmonic sam features data/analysis/billie\-jean data/sam\-jobs/billie\-jean data/sam\-results/billie\-jean \-\-output=data/analysis/billie\-jean\-sources\-new
+.fi
+.RS 6
+Write a bundle with source graphs
+.RE
+.PP
+.nf
+  harmonic sam features data/analysis/billie\-jean data/sam\-jobs/billie\-jean data/sam\-results/billie\-jean \-\-output=data/analysis/billie\-jean\-sources\-moved \-\-audio='data/tracks/Michael Jackson \- Billie Jean.mp3'
+.fi
+.RS 6
+The same, with the recording at another path
+.RE
+.SS harmonic sam prepare\-song
+Prepare a portable overlapping full\-song chunk plan.
+.PP
+.nf
+harmonic sam prepare\-song AUDIO \-\-output=DIR [switches]
+.fi
+.TP
+\fIAUDIO\fR
+Local audio recording
+.TP
+\fB\-\-output=DIR\fR
+New plan directory
+.TP
+\fB\-\-chunk\-duration=SECONDS\fR
+Chunk length in seconds (default: 20)
+.TP
+\fB\-\-overlap=SECONDS\fR
+Overlap between chunks in seconds (default: 2)
+.TP
+\fB\-\-seed=N\fR
+Seed for the separation model (default: 2026)
+.TP
+\fB\-\-target=NAME=DESCRIPTION\fR
+A target prompt; repeat to replace the default vocals, drums and bass prompts
+.TP
+\fB\-\-text\-revision=COMMIT\fR
+Pinned auxiliary model commit (default: a9723ea7f1b3...)
+.PP
+.nf
+  harmonic sam prepare\-song 'data/tracks/Michael Jackson \- Billie Jean.mp3' \-\-output=data/sam\-jobs/billie\-jean\-song\-new
+.fi
+.RS 6
+Plan 20\-second chunks with 2\-second overlaps
+.RE
+.PP
+.nf
+  harmonic sam prepare\-song 'data/tracks/Michael Jackson \- Billie Jean.mp3' \-\-output=data/sam\-jobs/billie\-jean\-song\-30 \-\-chunk\-duration=30 \-\-overlap=4
+.fi
+.RS 6
+Longer chunks and overlaps
+.RE
+.SS harmonic sam inspect\-song
+Verify every input chunk and the full canonical PCM hash.
+.PP
+.nf
+harmonic sam inspect\-song PLAN
+.fi
+.TP
+\fIPLAN\fR
+plan.json of a prepared song
+.PP
+.nf
+  harmonic sam inspect\-song data/sam\-jobs/billie\-jean\-song\-v0.12.0/plan.json
+.fi
+.RS 6
+Check the plan and print it as JSON
+.RE
+.SS harmonic sam stitch
+Validate chunks and overlap\-add new full\-length WAV pairs.
+.PP
+.nf
+harmonic sam stitch PLAN RESULTS \-\-output=DIR
+.fi
+.TP
+\fIPLAN\fR
+plan.json of a prepared song
+.TP
+\fIRESULTS\fR
+run\-song output directory (with chunks/)
+.TP
+\fB\-\-output=DIR\fR
+New full\-song result directory
+.PP
+.nf
+  harmonic sam stitch data/sam\-jobs/billie\-jean\-song\-v0.12.0/plan.json data/sam\-runs/billie\-jean \-\-output=data/sam\-results/billie\-jean\-song\-new
+.fi
+.RS 6
+Stitch the chunk results of a GPU run
+.RE
+.PP
+.nf
+  harmonic sam stitch data/sam\-jobs/billie\-jean\-song\-v0.12.0/plan.json data/sam\-runs/billie\-jean\-retry \-\-output=data/sam\-results/billie\-jean\-song\-retry
+.fi
+.RS 6
+Stitch a resumed run's chunks
+.RE
+.SS harmonic sam validate\-song
+Validate stitched full\-song WAVs and chunk provenance.
+.PP
+.nf
+harmonic sam validate\-song PLAN RESULT
+.fi
+.TP
+\fIPLAN\fR
+plan.json of a prepared song
+.TP
+\fIRESULT\fR
+Stitched result directory
+.PP
+.nf
+  harmonic sam validate\-song data/sam\-jobs/billie\-jean\-song\-v0.12.0/plan.json data/sam\-results/billie\-jean\-song\-v0.12.0
+.fi
+.RS 6
+Check the stitched Billie Jean separation
+.RE
+.SS harmonic sam prepare\-vocal\-benchmark
+Prepare mix, vocal\-only and accompaniment\-only jobs from stems.
+.PP
+.nf
+harmonic sam prepare\-vocal\-benchmark VOCAL_STEM ACCOMPANIMENT_STEM \-\-output=DIR \-\-duration=SECONDS [switches]
+.fi
+.TP
+\fIVOCAL_STEM\fR
+Aligned vocal stem
+.TP
+\fIACCOMPANIMENT_STEM\fR
+Aligned accompaniment stem
+.TP
+\fB\-\-output=DIR\fR
+New benchmark directory
+.TP
+\fB\-\-start=SECONDS\fR
+Excerpt start in seconds (default: 0)
+.TP
+\fB\-\-duration=SECONDS\fR
+Excerpt length in seconds
+.TP
+\fB\-\-prompt=TEXT\fR
+Vocal prompt (default: singing voice)
+.PP
+.nf
+  harmonic sam prepare\-vocal\-benchmark vocals.wav accompaniment.wav \-\-output=data/sam\-jobs/vocal\-benchmark \-\-duration=12
+.fi
+.RS 6
+Three 12\-second jobs that share one vocal prompt
+.RE
+.PP
+.nf
+  harmonic sam prepare\-vocal\-benchmark vocals.wav accompaniment.wav \-\-output=data/sam\-jobs/vocal\-benchmark\-voice \-\-start=30 \-\-duration=10 \-\-prompt='voice'
+.fi
+.RS 6
+Ten seconds from 30 s with another prompt
+.RE
+.SS harmonic sam benchmark\-vocals
+Score a validated vocal result against known sources.
+.PP
+.nf
+harmonic sam benchmark\-vocals JOB RESULT \-\-case=CASE [switches]
+.fi
+.TP
+\fIJOB\fR
+Benchmark case job
+.TP
+\fIRESULT\fR
+Validated result directory
+.TP
+\fB\-\-case=CASE\fR
+Which benchmark case the job is (mix, vocal\-only, accompaniment\-only)
+.TP
+\fB\-\-vocal\-stem=FILE\fR
+Vocal stem, to score against the stem itself
+.TP
+\fB\-\-accompaniment\-stem=FILE\fR
+Accompaniment stem
+.TP
+\fB\-\-absent\-limit=LEVEL\fR
+Largest target level counted as absent (default: 0.05)
+.PP
+.nf
+  harmonic sam benchmark\-vocals data/sam\-jobs/vocal\-benchmark/mix data/sam\-results/vocal\-benchmark/mix \-\-case=mix
+.fi
+.RS 6
+Score the mixed case
+.RE
+.PP
+.nf
+  harmonic sam benchmark\-vocals data/sam\-jobs/vocal\-benchmark/accompaniment\-only data/sam\-results/vocal\-benchmark/accompaniment\-only \-\-case=accompaniment\-only \-\-absent\-limit=0.1
+.fi
+.RS 6
+Score where there is no voice, with a looser limit
+.RE
+.SS harmonic sam prepare\-musdb
+Decode MUSDB18 tracks into references and multi\-target jobs.
+.PP
+.nf
+harmonic sam prepare\-musdb ARCHIVE TRACK ... \-\-output=DIR
+.fi
+.TP
+\fIARCHIVE\fR
+musdb18.zip with *.stem.mp4 members
+.TP
+\fITRACK ...\fR
+Track names as stored in the zip, without .stem.mp4
+.TP
+\fB\-\-output=DIR\fR
+New run directory
+.PP
+.nf
+  harmonic sam prepare\-musdb musdb18.zip 'Al James \- Schoolboy Facination' \-\-output=data/musdb/run\-new
+.fi
+.RS 6
+Prepare one MUSDB18 track
+.RE
+.PP
+.nf
+  harmonic sam prepare\-musdb musdb18.zip 'Al James \- Schoolboy Facination' 'Actions \- One Minute Smile' \-\-output=data/musdb/run\-two
+.fi
+.RS 6
+Prepare two tracks in one run
+.RE
+.SS harmonic sam retarget\-musdb
+Copy a prepared MUSDB run with another target set.
+.PP
+.nf
+harmonic sam retarget\-musdb RUN \-\-target=NAME=STEM:PROMPT ... \-\-output=DIR [switches]
+.fi
+.PP
+The new run has new jobs over the same PCM, so its results compare with the original run's.
+.TP
+\fIRUN\fR
+Prepared MUSDB run
+.TP
+\fB\-\-target=NAME=STEM:PROMPT\fR
+A target as NAME=STEM:PROMPT; repeat for each
+.TP
+\fB\-\-case=CASE\fR
+Keep only this case; repeatable (default: all)
+.TP
+\fB\-\-output=DIR\fR
+New run directory
+.PP
+.nf
+  harmonic sam retarget\-musdb data/musdb/run \-\-target='bass_line=bass:bass line' \-\-output=data/musdb/run\-bass\-line
+.fi
+.RS 6
+Benchmark a bass prompt on the same tracks
+.RE
+.PP
+.nf
+  harmonic sam retarget\-musdb data/musdb/run \-\-target='bass_line=bass:bass line' \-\-case=mix \-\-case=no\-bass \-\-output=data/musdb/run\-bass\-line\-two
+.fi
+.RS 6
+The same for two cases only
+.RE
+.SS harmonic sam score\-musdb
+Score validated MUSDB results, lag\-aligned and multi\-target.
+.PP
+.nf
+harmonic sam score\-musdb RUN RESULTS \-\-output=DIR
+.fi
+.TP
+\fIRUN\fR
+Prepared MUSDB run
+.TP
+\fIRESULTS\fR
+Directory of per\-job result directories
+.TP
+\fB\-\-output=DIR\fR
+New scores directory
+.PP
+.nf
+  harmonic sam score\-musdb data/musdb/run data/musdb/results \-\-output=data/musdb/scores
+.fi
+.RS 6
+Score every job and write summary.json
+.RE
+.PP
+.nf
+  harmonic sam score\-musdb data/musdb/run\-bass\-line data/musdb/results\-bass\-line \-\-output=data/musdb/scores\-bass\-line
+.fi
+.RS 6
+Score a retargeted run
+.RE
+.SS harmonic sam musdb\-context
+Compare 10 s, 20 s and 30 s context on the common core.
+.PP
+.nf
+harmonic sam musdb\-context RUN RESULTS \-\-output=FILE
+.fi
+.TP
+\fIRUN\fR
+Prepared MUSDB run
+.TP
+\fIRESULTS\fR
+Directory of per\-job result directories
+.TP
+\fB\-\-output=FILE\fR
+New JSON file
+.PP
+.nf
+  harmonic sam musdb\-context data/musdb/run data/musdb/results \-\-output=data/musdb/context.json
+.fi
+.RS 6
+Compare the context lengths
+.RE
+.PP
+.nf
+  harmonic sam musdb\-context data/musdb/run\-bass\-line data/musdb/results\-bass\-line \-\-output=data/musdb/context\-bass\-line.json
+.fi
+.RS 6
+The same for a retargeted run
+.RE
+.SS harmonic sam analyze\-musdb
+Presence thresholds, fill\-in, prompts and context of a scored run.
+.PP
+.nf
+harmonic sam analyze\-musdb RUN RESULTS SCORES \-\-output=FILE [switches]
+.fi
+.TP
+\fIRUN\fR
+Prepared MUSDB run
+.TP
+\fIRESULTS\fR
+Directory of per\-job result directories
+.TP
+\fISCORES\fR
+score\-musdb output directory
+.TP
+\fB\-\-context=FILE\fR
+musdb\-context output file
+.TP
+\fB\-\-selection=FILE\fR
+Track selection whose reasons assign each track to a group
+.TP
+\fB\-\-output=FILE\fR
+New JSON file
+.PP
+.nf
+  harmonic sam analyze\-musdb data/musdb/run data/musdb/results data/musdb/scores \-\-output=data/musdb/analysis.json
+.fi
+.RS 6
+Summarize a scored run
+.RE
+.PP
+.nf
+  harmonic sam analyze\-musdb data/musdb/run data/musdb/results data/musdb/scores \-\-context=data/musdb/context.json \-\-selection=data/musdb/selection.json \-\-output=data/musdb/analysis\-groups.json
+.fi
+.RS 6
+With context lengths and track groups
+.RE
+.SS harmonic sam overlap\-bleed
+Chunk\-to\-chunk target consistency in each overlap.
+.PP
+.nf
+harmonic sam overlap\-bleed PLAN RESULTS [switches]
+.fi
+.PP
+Needs no reference stems: it compares what neighboring chunks separated in the audio they share.
+.TP
+\fIPLAN\fR
+plan.json of a prepared song
+.TP
+\fIRESULTS\fR
+run\-song output directory (with chunks/)
+.TP
+\fB\-\-target=NAME\fR
+Target name in the plan (default: vocals)
+.TP
+\fB\-\-output=FILE\fR
+New JSON file for the per\-overlap values
+.PP
+.nf
+  harmonic sam overlap\-bleed data/sam\-jobs/billie\-jean\-song\-v0.12.0/plan.json data/sam\-runs/billie\-jean \-\-target=bass
+.fi
+.RS 6
+Bass disagreement in each overlap
+.RE
+.PP
+.nf
+  harmonic sam overlap\-bleed data/sam\-jobs/billie\-jean\-song\-v0.12.0/plan.json data/sam\-runs/billie\-jean \-\-output=data/sam\-runs/billie\-jean\-vocal\-bleed.json
+.fi
+.RS 6
+Vocals, saved as JSON
+.RE
+.SS harmonic web
+Build and serve the local web interface.
+.PP
+.nf
+harmonic web COMMAND [ARGUMENTS]
+.fi
+.PP
+.nf
+  harmonic web build
+.fi
+.RS 6
+Build the explorer data into build/web
+.RE
+.PP
+.nf
+  harmonic web serve
+.fi
+.RS 6
+Serve on http://127.0.0.1:8888/
+.RE
+.SS harmonic web build
+Build explorer data from local evidence.
+.PP
+.nf
+harmonic web build [switches]
+.fi
+.PP
+Reads the MUSDB18 runs and full\-song versions listed in the sources file. Nothing under data/ is modified; derived audio is cached under the output directory.
+.TP
+\fB\-\-sources=FILE\fR
+Sources file (default: web/sources.json)
+.TP
+\fB\-\-output=DIR\fR
+Output directory (default: build/web)
+.PP
+.nf
+  harmonic web build
+.fi
+.RS 6
+Build the explorer data into build/web
+.RE
+.PP
+.nf
+  harmonic web build \-\-sources=web/sources.json \-\-output=build/web\-test
+.fi
+.RS 6
+Build into another directory
+.RE
+.SS harmonic web serve
+Serve the web interface (localhost unless \-\-host is given).
+.PP
+.nf
+harmonic web serve [switches]
+.fi
+.PP
+Serves the built React app, the explorer data and the indexed WAVs with HTTP Range. There is no authentication: \-\-host=0.0.0.0 opens it to everyone on the network.
+.TP
+\fB\-\-app=DIR\fR
+Built React app (npm run build) (default: web/dist)
+.TP
+\fB\-\-output=DIR\fR
+harmonic web build output (default: build/web)
+.TP
+\fB\-\-host=ADDRESS\fR
+Bind address; 0.0.0.0 serves the LAN (default: 127.0.0.1)
+.TP
+\fB\-\-port=PORT\fR
+Port on the host (default: 8888)
+.PP
+.nf
+  harmonic web serve
+.fi
+.RS 6
+Serve on http://127.0.0.1:8888/
+.RE
+.PP
+.nf
+  harmonic web serve \-\-host=0.0.0.0
+.fi
+.RS 6
+Serve on the LAN too
+.RE
+.SS harmonic player
+Play a bundle with feature graphs and optional projectM visuals.
+.PP
+.nf
+harmonic player BUNDLE [switches]
+.fi
+.PP
+Runs the native player, build/harmonic\-player (just build). Controls: Space play/pause; arrows seek 5 s (Shift: 30 s); Home restart; N absolute/normalized scale; R targets/residuals; G gated/raw sources; V preset/graphs view; comma/period offset \-/+10 ms; Backspace reset offset; S save the offset for this output device; click the track envelope to seek; Escape quit.
+.TP
+\fIBUNDLE\fR
+Analysis bundle directory or its manifest.json
+.TP
+\fB\-\-audio=PATH\fR
+Relocated original audio; its checksum must match
+.TP
+\fB\-\-preset=FILE\fR
+A local projectM preset behind the graphs
+.TP
+\fB\-\-textures=PATH\fR
+Preset texture directory; repeatable
+.TP
+\fB\-\-view=MODE\fR
+What the window shows (combined, preset, graphs; default: combined with a preset, else graphs)
+.TP
+\fB\-\-sources=MODE\fR
+Source graphs show SAM targets or residuals (targets, residuals; default: targets)
+.TP
+\fB\-\-raw\-sources\fR
+Show ungated SAM streams where presence\-gated ones exist
+.TP
+\fB\-\-start=SECONDS\fR
+Start at a position in the recording
+.TP
+\fB\-\-offset\-ms=MS\fR
+Feature timing offset; positive reads ahead (overrides a saved one)
+.TP
+\fB\-\-save\-offset\fR
+Save \-\-offset\-ms for the current output device and exit
+.TP
+\fB\-\-inspect\fR
+Validate the bundle, checksums and native decoding; no devices
+.TP
+\fB\-\-audio\-check\fR
+Check the playback clock, pause/resume and seek; no window
+.TP
+\fB\-\-render\-check=FILE\fR
+Render one frame to PPM with SDL's offscreen driver
+.TP
+\fB\-\-render\-frames=N\fR
+Render N frames at 60 Hz from \-\-start in render\-check mode
+.TP
+\fB\-\-compositor\-check=DIR\fR
+Check preset pause, seek and resize offscreen; save views
+.TP
+\fB\-\-exit\-after=SECONDS\fR
+Exit an interactive session after this long
+.TP
+\fB\-\-size=WxH\fR
+Initial window size (default: 1280x720)
+.TP
+\fB\-\-fullscreen\fR
+Open fullscreen at the desktop resolution
+.TP
+\fB\-\-frame\-report=FILE\fR
+Record frame, GPU and seek timing to JSON (needs \-\-exit\-after)
+.TP
+\fB\-\-seek\-every=SECONDS\fR
+Scripted seeks during a frame report
+.PP
+.nf
+  harmonic player data/analysis/billie\-jean
+.fi
+.RS 6
+Play Billie Jean with its feature graphs
+.RE
+.PP
+.nf
+  harmonic player data/analysis/billie\-jean \-\-preset ~/ghq/github.com/projectM\-visualizer/presets\-cream\-of\-the\-crop/Waveform/Spectrum/'Jc \- Flow with the Go.milk'
+.fi
+.RS 6
+Play with a MilkDrop preset behind the graphs
+.RE
+.PP
+.nf
+  harmonic player data/analysis/billie\-jean\-sources\-v0.11.0 \-\-sources=residuals
+.fi
+.RS 6
+Show what remained after each SAM prompt
+.RE
+.PP
+.nf
+  harmonic player data/analysis/billie\-jean \-\-inspect
+.fi
+.RS 6
+Validate the bundle without opening a window
+.RE
+.SS harmonic help
+Show the help of a command or a topic.
+.PP
+.nf
+harmonic help [COMMAND ...]
+harmonic help TOPIC
+.fi
+.TP
+\fICOMMAND ...\fR
+A command or subcommand: the same text as its \-\-help
+.TP
+\fITOPIC\fR
+A value a switch or argument takes (the topics below)
+.PP
+.nf
+  harmonic help sam prepare
+.fi
+.RS 6
+The same as harmonic sam prepare \-\-help
+.RE
+.PP
+.nf
+  harmonic help residuals
+.fi
+.RS 6
+What the residuals source mode shows
+.RE
+.SS harmonic completion
+Print the zsh or bash completion script.
+.PP
+.nf
+harmonic completion SHELL
+.fi
+.TP
+\fISHELL\fR
+The shell
+.TP
+\fIzsh\fR
+Print the zsh completion script
+.TP
+\fIbash\fR
+Print the bash completion script
+.PP
+.nf
+  harmonic completion zsh > ~/.local/share/zsh/site\-functions/_harmonic
+.fi
+.RS 6
+Install the zsh completion
+.RE
+.PP
+.nf
+  harmonic completion bash > ~/.local/share/bash\-completion/completions/harmonic
+.fi
+.RS 6
+Install the bash completion
+.RE
+.SS harmonic manpage
+Print the harmonic(1) man page.
+.PP
+.nf
+harmonic manpage
+.fi
+.PP
+.nf
+  harmonic manpage > ~/.local/share/man/man1/harmonic.1
+.fi
+.RS 6
+Install the man page
+.RE
+.SH OPTIONS
+.TP
+\fB\-h, \-\-help\fR
+Show help (also harmonic help COMMAND)
+.TP
+\fB\-v, \-\-version\fR
+Print the version
+.SH TOPICS
+harmonic help TOPIC shows a page for each of these values.
+.TP
+\fBcombined\fR
+Player view: the preset with the feature graphs over it
+.TP
+\fBpreset\fR
+Player view: the preset alone, without graphs
+.TP
+\fBgraphs\fR
+Player view: the feature graphs alone
+.TP
+\fBtargets\fR
+Source graphs show what SAM separated for each prompt
+.TP
+\fBresiduals\fR
+Source graphs show what remained after each prompt
+.TP
+\fBmix\fR
+Benchmark case: the vocal and accompaniment stems mixed
+.TP
+\fBvocal\-only\fR
+Benchmark case: the vocal stem alone
+.TP
+\fBaccompaniment\-only\fR
+Benchmark case: the accompaniment stem alone
+.TP
+\fBvocals\fR
+Default SAM target: "singing voice"
+.TP
+\fBdrums\fR
+Default SAM target: "drums playing"
+.TP
+\fBbass\fR
+Default SAM target: "bass guitar playing"
+.TP
+\fBzsh\fR
+Print the zsh completion script
+.TP
+\fBbash\fR
+Print the bash completion script
+.SH ENVIRONMENT
+.TP
+\fBNO_COLOR\fR
+Turn colors off
+.TP
+\fBCLICOLOR_FORCE\fR
+Color help even when it is piped (1)
+.TP
+\fBHARMONIC_PLAYER\fR
+The player binary (default: build/harmonic\-player in the checkout)
+.TP
+\fBXDG_CONFIG_HOME\fR
+Saved offsets live in harmonic/calibration.json under it
+.SH EXAMPLES
+.PP
+.nf
+  harmonic analyze 'data/tracks/Michael Jackson \- Billie Jean.mp3' \-\-output=data/analysis/billie\-jean\-new
+.fi
+.RS 6
+Analyze a recording
+.RE
+.PP
+.nf
+  harmonic player data/analysis/billie\-jean
+.fi
+.RS 6
+Play it with its feature graphs
+.RE
+.PP
+.nf
+  harmonic catalog list
+.fi
+.RS 6
+Show the recordings in the local catalog
+.RE
+.PP
+.nf
+  harmonic web serve
+.fi
+.RS 6
+Serve the web interface on http://127.0.0.1:8888/
+.RE

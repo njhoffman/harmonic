@@ -1,3 +1,4 @@
-from .cli import main
+from .command import harmonic_analyze
 
-raise SystemExit(main())
+# `python -m harmonic_analysis` stays the analyzer (`harmonic analyze`), as the justfile uses it.
+raise SystemExit(harmonic_analyze())

@@ -9,7 +9,7 @@ import math
 from pathlib import Path
 import sys
 
-from . import __version__
+from .command import alias
 from .analysis import SAMPLE_RATE, decode_audio, sha256_file
 from .sam_jobs import DEFAULT_TARGETS, load_job, save_job, validate_result, write_json
 from .terminal import Progress
@@ -38,96 +38,11 @@ def prepare(audio: Path, output: Path, *, start: float, duration: float,
                         start_sample=first, targets=targets, seed=seed)
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", "-v", action="version", version=f"%(prog)s {__version__}")
-    commands = parser.add_subparsers(dest="command", required=True)
-    creator = commands.add_parser("prepare", help="Write a new self-contained, at-most-30-second excerpt job")
-    creator.add_argument("audio", type=Path)
-    creator.add_argument("--output", required=True, type=Path)
-    creator.add_argument("--start", type=float, default=30)
-    creator.add_argument("--duration", type=float, default=10)
-    creator.add_argument("--seed", type=int, default=2026)
-    creator.add_argument("--target", action="append", metavar="NAME=DESCRIPTION", help="Repeat to replace the default vocal/drum/bass prompts")
-    checker = commands.add_parser("inspect", help="Verify a prepared job without torch, authentication, or original audio")
-    checker.add_argument("job", type=Path)
-    validator = commands.add_parser("validate", help="Verify returned result identity, float WAVs, and exact sample counts")
-    validator.add_argument("job", type=Path)
-    validator.add_argument("result", type=Path)
-    adapter = commands.add_parser("features", help="Add validated SAM target/residual features to an original mix bundle")
-    adapter.add_argument("mix", type=Path)
-    adapter.add_argument("job", type=Path)
-    adapter.add_argument("result", type=Path)
-    adapter.add_argument("--output", required=True, type=Path)
-    adapter.add_argument("--audio", type=Path, help="Relocated original recording; checksum must match")
-    song = commands.add_parser("prepare-song", help="Prepare a portable overlapping full-song chunk plan")
-    song.add_argument("audio", type=Path)
-    song.add_argument("--output", type=Path, required=True)
-    from .sam_chunks import DEFAULT_CHUNK_SECONDS, DEFAULT_OVERLAP_SECONDS, TEXT_REVISION
-    song.add_argument("--chunk-duration", type=float, default=DEFAULT_CHUNK_SECONDS)
-    song.add_argument("--overlap", type=float, default=DEFAULT_OVERLAP_SECONDS)
-    song.add_argument("--seed", type=int, default=2026)
-    song.add_argument("--target", action="append", metavar="NAME=DESCRIPTION")
-    song.add_argument("--text-revision", default=TEXT_REVISION, help="Pinned auxiliary model commit")
-    plan_check = commands.add_parser("inspect-song", help="Verify every input chunk and full canonical PCM hash")
-    plan_check.add_argument("plan", type=Path)
-    stitch = commands.add_parser("stitch", help="Validate chunks and overlap-add new full-length WAV pairs")
-    stitch.add_argument("plan", type=Path)
-    stitch.add_argument("results", type=Path)
-    stitch.add_argument("--output", type=Path, required=True)
-    song_check = commands.add_parser("validate-song", help="Validate stitched full-song WAVs and chunk provenance")
-    song_check.add_argument("plan", type=Path)
-    song_check.add_argument("result", type=Path)
-    from .sam_benchmark import CASES
-    benchmark_prepare = commands.add_parser("prepare-vocal-benchmark", help="Prepare mixed, vocal-only, and accompaniment-only jobs from aligned stems")
-    benchmark_prepare.add_argument("vocal_stem", type=Path)
-    benchmark_prepare.add_argument("accompaniment_stem", type=Path)
-    benchmark_prepare.add_argument("--output", required=True, type=Path)
-    benchmark_prepare.add_argument("--start", type=float, default=0)
-    benchmark_prepare.add_argument("--duration", type=float, required=True)
-    benchmark_prepare.add_argument("--prompt", default=DEFAULT_TARGETS["vocals"])
-    benchmark = commands.add_parser("benchmark-vocals", help="Score a validated vocal result against known sources")
-    benchmark.add_argument("job", type=Path)
-    benchmark.add_argument("result", type=Path)
-    benchmark.add_argument("--case", choices=CASES, required=True)
-    benchmark.add_argument("--vocal-stem", type=Path)
-    benchmark.add_argument("--accompaniment-stem", type=Path)
-    benchmark.add_argument("--absent-limit", type=float, default=0.05)
-    musdb_prepare = commands.add_parser("prepare-musdb", help="Decode MUSDB18 tracks into references and multi-target jobs")
-    musdb_prepare.add_argument("archive", type=Path, help="musdb18.zip with *.stem.mp4 members")
-    musdb_prepare.add_argument("tracks", nargs="+", help="Track names as stored in the zip, without .stem.mp4")
-    musdb_prepare.add_argument("--output", required=True, type=Path, help="New run directory")
-    musdb_retarget = commands.add_parser(
-        "retarget-musdb", help="Copy a prepared MUSDB run with another target set (new jobs, same PCM)")
-    musdb_retarget.add_argument("run", type=Path)
-    musdb_retarget.add_argument("--target", action="append", required=True, metavar="NAME=STEM:PROMPT",
-                                help="Repeat for each target, e.g. --target 'bass_line=bass:bass line'")
-    musdb_retarget.add_argument("--case", action="append", help="Keep only this case (repeatable; default all)")
-    musdb_retarget.add_argument("--output", required=True, type=Path, help="New run directory")
-    musdb_score = commands.add_parser("score-musdb", help="Score validated MUSDB results (lag-aligned, multi-target)")
-    musdb_score.add_argument("run", type=Path)
-    musdb_score.add_argument("results", type=Path, help="Directory of per-job result directories")
-    musdb_score.add_argument("--output", required=True, type=Path, help="New scores directory")
-    musdb_context = commands.add_parser("musdb-context", help="Compare 10 s, 20 s, and 30 s context on the common core")
-    musdb_context.add_argument("run", type=Path)
-    musdb_context.add_argument("results", type=Path)
-    musdb_context.add_argument("--output", required=True, type=Path, help="New JSON file")
-    musdb_analyze = commands.add_parser(
-        "analyze-musdb", help="Presence thresholds, fill-in, vocal prompts, and context over a scored run")
-    musdb_analyze.add_argument("run", type=Path)
-    musdb_analyze.add_argument("results", type=Path, help="Directory of per-job result directories")
-    musdb_analyze.add_argument("scores", type=Path, help="score-musdb output directory")
-    musdb_analyze.add_argument("--context", type=Path, help="musdb-context output file")
-    musdb_analyze.add_argument("--selection", type=Path,
-                               help="Track selection whose 'reasons' assign each track to a group")
-    musdb_analyze.add_argument("--output", required=True, type=Path, help="New JSON file")
-    bleed = commands.add_parser("overlap-bleed",
-                                help="Chunk-to-chunk target consistency in each overlap (no reference stems needed)")
-    bleed.add_argument("plan", type=Path)
-    bleed.add_argument("results", type=Path, help="run-song output directory (with chunks/)")
-    bleed.add_argument("--target", default="vocals", help="Target name in the plan (default: vocals)")
-    bleed.add_argument("--output", type=Path, help="New JSON file for the per-overlap values")
-    arguments = parser.parse_args()
+# harmonic-sam is `harmonic sam` (its options are in cli_spec.py).
+main = alias("sam")
+
+
+def run(arguments: argparse.Namespace) -> int:
     try:
         if arguments.command in ("prepare", "prepare-song"):
             targets = dict(DEFAULT_TARGETS)

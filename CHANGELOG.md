@@ -5,6 +5,33 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-12
+
+### Added
+
+- `harmonic`, one command for the analyzer, catalog, SAM tools, web interface and native
+  player: `harmonic analyze|catalog|sam|web|player`. `harmonic-analyze`, `harmonic-catalog`,
+  `harmonic-sam`, `harmonic-web` and `python -m harmonic_analysis` keep working as aliases.
+- Help in help-format v1: `--help`, `-h` and `harmonic help COMMAND` print the same page
+  (summary line, Usage, Description, Commands, Arguments, Switches, Examples, See also),
+  colored on a terminal or with `CLICOLOR_FORCE=1`, off with `NO_COLOR`, wrapped to
+  `FZF_PREVIEW_COLUMNS`/`COLUMNS` (at most 100). Help needs no data, config or network and
+  takes about 0.15 s.
+- `harmonic help TOPIC` pages for the literal values switches take (player views and source
+  modes, benchmark cases, the default SAM targets, completion shells).
+- `harmonic completion zsh|bash` and `harmonic manpage`, with copies in `share/`;
+  `just install-cli` links `harmonic` into `~/.local/bin` and installs them. In zsh,
+  subcommands and switches complete in separate groups, and every value has a description.
+- `just help-files` regenerates the man page, completions and README usage block. The tests
+  fail when one of them is out of date, when a native player switch is missing from the
+  spec, or when help takes over 2 s.
+
+### Changed
+
+- `harmonic player` accepts `--switch=VALUE`, the form help shows, and passes the native
+  player `--switch VALUE`. `harmonic catalog` takes `--database` after the subcommand too.
+- The command-line options of every tool are defined once, in `cli_spec.py`.
+
 ## [0.30.2] - 2026-12-04
 
 ### Changed
@@ -1119,7 +1146,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.30.2...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.31.0...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1196,3 +1223,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.30.0]: https://github.com/njhoffman/harmonic/tree/v0.30.0
 [0.30.1]: https://github.com/njhoffman/harmonic/tree/v0.30.1
 [0.30.2]: https://github.com/njhoffman/harmonic/tree/v0.30.2
+[0.31.0]: https://github.com/njhoffman/harmonic/tree/v0.31.0

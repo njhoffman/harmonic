@@ -1,19 +1,16 @@
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 import sys
 
-from . import __version__
 from .analysis import analyze
+from .command import alias
+
+# harmonic-analyze and `python -m harmonic_analysis` are `harmonic analyze` (options: cli_spec.py).
+main = alias("analyze")
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Extract Harmonic's original-mix audio features")
-    parser.add_argument("--version", "-v", action="version", version=f"%(prog)s {__version__}")
-    parser.add_argument("audio", type=Path, help="Local audio recording (MP3, FLAC, WAV, etc.)")
-    parser.add_argument("--output", type=Path, required=True, help="New analysis bundle directory")
-    arguments = parser.parse_args()
+def run(arguments: argparse.Namespace) -> int:
     try:
         manifest = analyze(arguments.audio, arguments.output, show_progress=True)
     except (OSError, ValueError) as error:

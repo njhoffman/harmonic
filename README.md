@@ -45,6 +45,66 @@ just render-check data/analysis/another-track 30 data/another-preview.ppm
 
 The equivalent direct commands and prerequisites follow below.
 
+## The harmonic command
+
+`harmonic` is the one command for the analyzer, catalog, SAM tools, web interface and
+player: `harmonic analyze`, `harmonic catalog`, `harmonic sam`, `harmonic web` and
+`harmonic player` (the native player, `build/harmonic-player`). The older
+`harmonic-analyze`, `harmonic-catalog`, `harmonic-sam` and `harmonic-web` commands still
+work as aliases. `harmonic COMMAND --help`, `-h` and `harmonic help COMMAND` print the same
+page; `harmonic help TOPIC` explains a value a switch takes (`harmonic help residuals`).
+`just install-cli` links `harmonic` into `~/.local/bin` and installs its man page and zsh
+and bash completions under `~/.local/share`. The help, man page, completions and the block
+below come from `src/harmonic_analysis/cli_spec.py`; `just help-files` regenerates them and
+the tests fail when one is out of date.
+
+<!-- harmonic-usage: start (just help-files) -->
+
+```text
+harmonic - Offline music analysis, source separation and visual playback
+
+Usage:
+  harmonic COMMAND [switches] [ARGUMENTS]
+
+Description:
+  Analyze a local recording into a sample-aligned feature bundle, separate it
+  with SAM Audio on a GPU host, and play it back with graphs and projectM
+  presets.
+
+Commands:
+  analyze         Extract a recording's original-mix features into a new bundle
+  catalog         Keep local recording identities and their verified bundles
+  sam             Prepare, validate, stitch and score SAM Audio separation jobs
+  web             Build and serve the local web interface
+  player          Play a bundle with feature graphs and optional projectM
+                  visuals
+  help            Show the help of a command or a topic
+  completion      Print the zsh or bash completion script
+  manpage         Print the harmonic(1) man page
+
+Switches:
+  -h, --help      Show help (also harmonic help COMMAND)
+  -v, --version   Print the version
+
+Environment:
+  NO_COLOR        Turn colors off
+  CLICOLOR_FORCE  Color help even when it is piped (1)
+
+Examples:
+  harmonic analyze 'data/tracks/Michael Jackson - Billie Jean.mp3' --output=data/analysis/billie-jean-new
+      Analyze a recording
+  harmonic player data/analysis/billie-jean
+      Play it with its feature graphs
+  harmonic catalog list
+      Show the recordings in the local catalog
+  harmonic web serve
+      Serve the web interface on http://127.0.0.1:8888/
+
+Run harmonic COMMAND --help for details.
+```
+
+<!-- harmonic-usage: end -->
+
 ## Global Codex checklist command
 
 Install once to make the checklist command available across projects:

@@ -22,7 +22,8 @@ class CommandLineTests(unittest.TestCase):
     def check_help(self, command):
         help_text = self.information(command, "--help")
         self.assertIn("--help", help_text)
-        self.assertIn("--version", help_text)
+        # Native tools list --version; harmonic subcommands point to the global switches.
+        self.assertTrue("--version" in help_text or "Global switches: harmonic --help" in help_text)
         self.assertEqual(self.information(command, "-h"), help_text)
         # Help must not try to open a recording/bundle passed before the flag.
         self.assertEqual(self.information(command, "missing-input", "-h"), help_text)

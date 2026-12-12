@@ -38,7 +38,9 @@ This file only adds what is specific to Claude Code or overrides a global rule.
 ## Layout
 
 - `src/harmonic_analysis/`: offline analyzer, bundle writer, catalog, SAM job,
-  chunk, feature, and benchmark tooling (`harmonic-sam` CLI in `sam_cli.py`).
+  chunk, feature, and benchmark tooling. The `harmonic` command (`command.py`) dispatches to
+  each tool; every option, help page, topic and example lives in `cli_spec.py`, and
+  `just help-files` regenerates `share/` and the README usage block from it.
 - `native/`: C++/SDL3/OpenGL player and offscreen checks (`render-check`,
   `compositor-check`, `projectm-check`). The bundle contract lives in
   `bundle.py` and `native/src/bundle.cpp`; change them together.

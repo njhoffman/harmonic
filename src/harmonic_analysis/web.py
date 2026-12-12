@@ -26,6 +26,7 @@ import wave
 import numpy as np
 
 from . import __version__
+from .command import alias
 from .presence_gate import GATE_THRESHOLDS, open_frames
 from .sam_jobs import PRESENCE_FRAME_SAMPLES, SAMPLE_RATE, digest, load_job, presence_values, read_wave
 
@@ -321,19 +322,11 @@ def server_urls(host: str, port: int, lan: str | None = None) -> list[str]:
     return [f"http://[{host}]:{port}/" if ":" in host else f"http://{host}:{port}/"]
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(prog="harmonic-web", description=__doc__.splitlines()[0])
-    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    commands = parser.add_subparsers(dest="command", required=True)
-    build_cmd = commands.add_parser("build", help="Build explorer data from local evidence")
-    build_cmd.add_argument("--sources", type=Path, default=Path("web/sources.json"))
-    build_cmd.add_argument("--output", type=Path, default=Path("build/web"))
-    serve_cmd = commands.add_parser("serve", help="Serve the web interface (localhost unless --host is given)")
-    serve_cmd.add_argument("--app", type=Path, default=Path("web/dist"), help="Built React app (npm run build)")
-    serve_cmd.add_argument("--output", type=Path, default=Path("build/web"), help="harmonic-web build output")
-    serve_cmd.add_argument("--host", default="127.0.0.1", help="Bind address; 0.0.0.0 serves the LAN")
-    serve_cmd.add_argument("--port", type=int, default=8888, help="Port on the host (default: 8888)")
-    arguments = parser.parse_args()
+# harmonic-web is `harmonic web` (its options are in cli_spec.py).
+main = alias("web")
+
+
+def run(arguments: argparse.Namespace) -> int:
     try:
         if arguments.command == "build":
             build(Path.cwd(), arguments.sources, arguments.output)

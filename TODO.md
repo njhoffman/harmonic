@@ -669,7 +669,7 @@ Local evidence is ignored by Git. See the
 
 ## Help format (2026-12-12)
 
-- [ ] **Help and completion in help-format v1, with its completion data.** (p2) [feature] (added 2026-12-12)
+- [x] **Help and completion in help-format v1, with its completion data.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 06:05)
   `harmonic`: the "--help format" and its "Completion data" rule in `~/.claude/CLAUDE.md` (settled with
   the musicman and fzf-tab sessions, 2026-12-11/12; fzf-tab's list and previews read it):
   - `--help`, `SUB --help`, `-h` and `help SUB` the same text: line 1 `NAME [SUB] - summary` (at most
