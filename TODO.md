@@ -638,6 +638,16 @@ Local evidence is ignored by Git. See the
 
 Items waiting on owner listening or watching, set aside until those reviews.
 
+- [ ] **Listen to Stem Fission on the SAM wide-run windows** (p2) [test] (added 2026-12-30)
+  The same 28 windows as the SAM wide-run listening set, from Stem Fission
+  v1-Small: input, stem, residual (input minus stem), 6 s each. Playlist
+  `data/stem-fission/musdb-wide-run/listening/review.m3u`; `notes.md` beside it
+  puts the SAM verdict for each set next to an empty cell for this one.
+  Sets 1-16 (absent stems) measure 0.00-0.04 stem/input RMS, so check that
+  they sound silent and that the residual is the whole input. Set 21 is
+  labeled "drum stem below -40 dB", yet both SAM and Stem Fission (0.52 RMS)
+  output audible drums: decide whether the label or both separators are wrong.
+  Built by `data/stem-fission/musdb-wide-run/listen.py`.
 - [ ] **Review full-song vocal consistency and seams** (p1) [test] (added 2026-11-19)
   Compare the aligned 72–98 second source, vocal target, and residual clips
   in `data/source-check-v0.12.0/vocal-review/`. Check whether a vocal phrase

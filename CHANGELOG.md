@@ -5,6 +5,12 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.41.2] - 2026-12-30
+
+### Changed
+
+- TODO.md adds a listening review of Stem Fission on the 28 SAM wide-run listening windows.
+
 ## [0.41.1] - 2026-12-30
 
 ### Fixed
@@ -1335,7 +1341,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.41.1...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.41.2...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1425,3 +1431,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.40.0]: https://github.com/njhoffman/harmonic/tree/v0.40.0
 [0.41.0]: https://github.com/njhoffman/harmonic/tree/v0.41.0
 [0.41.1]: https://github.com/njhoffman/harmonic/tree/v0.41.1
+[0.41.2]: https://github.com/njhoffman/harmonic/tree/v0.41.2
