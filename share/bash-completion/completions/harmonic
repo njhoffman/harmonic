@@ -37,7 +37,7 @@ declare -gA _harmonic_switches=(
   ['harmonic web']='--help -h --version -v'
   ['harmonic web build']='--sources --output --help -h --version -v'
   ['harmonic web serve']='--app --output --host --port --help -h --version -v'
-  ['harmonic player']='--audio --preset --textures --view --sources --raw-sources --lyrics --no-lyrics --start --offset-ms --save-offset --inspect --audio-check --render-check --render-frames --compositor-check --exit-after --size --fullscreen --frame-report --seek-every --help -h --version -v'
+  ['harmonic player']='--audio --preset --textures --view --palette --sources --raw-sources --lyrics --no-lyrics --start --offset-ms --save-offset --inspect --audio-check --render-check --render-frames --compositor-check --exit-after --size --fullscreen --frame-report --seek-every --help -h --version -v'
   ['harmonic help']='--help -h --version -v'
   ['harmonic completion']='--help -h --version -v'
   ['harmonic manpage']='--help -h --version -v'
@@ -91,7 +91,8 @@ declare -gA _harmonic_valued=(
   ['harmonic player --audio']='file'
   ['harmonic player --preset']='file'
   ['harmonic player --textures']='dir'
-  ['harmonic player --view']='words:combined preset graphs'
+  ['harmonic player --view']='words:combined preset graphs controls'
+  ['harmonic player --palette']='words:ember tide dusk moss slate'
   ['harmonic player --sources']='words:targets residuals'
   ['harmonic player --lyrics']='file'
   ['harmonic player --start']='none'
@@ -128,7 +129,7 @@ declare -gA _harmonic_positional=(
   ['harmonic sam analyze-musdb']='dir'
   ['harmonic sam overlap-bleed']='file'
   ['harmonic player']='file'
-  ['harmonic help']='words:analyze catalog play lyrics sam web player help completion manpage combined preset graphs targets residuals mix vocal-only accompaniment-only vocals drums bass zsh bash'
+  ['harmonic help']='words:analyze catalog play lyrics sam web player help completion manpage combined preset graphs controls ember tide dusk moss slate targets residuals mix vocal-only accompaniment-only vocals drums bass zsh bash'
   ['harmonic completion']='words:zsh bash'
 )
 _harmonic_values() {

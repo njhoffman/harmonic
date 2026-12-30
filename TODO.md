@@ -593,8 +593,17 @@ Local evidence is ignored by Git. See the
 - [ ] **Evaluate one mood/genre tagger** (p2) [feature] (added 2026-10-22)
   Recheck provider availability/terms, retain scored labels and provenance, and
   keep inferred context distinct from measured activity and user overrides.
-- [ ] **Add a small scene controller and palette mappings** (p2) [feature] (added 2026-10-22)
+- [x] **Add a small scene controller and palette mappings** (p2) [feature] (added 2026-10-22) (done 2026-12-29 22:04)
   Start with restrained transitions using existing mix/source features.
+  **Done (v0.36.0, owner choices 2026-12-29):** six controls (energy, pulse,
+  bass, voice, brightness, intensity) with lookahead smoothing in
+  `native/src/scene.cpp`; a controls view and a palette backdrop; five
+  palettes picked from tonal brightness and loudness, `--palette`/P override.
+- [ ] **Tune the scene controls by watching real songs** (p2) [test] (added 2026-12-29)
+  The smoothing times, lookahead and normalization percentiles are first
+  guesses, checked only on Billie Jean's render. Watch the controls view on
+  contrasting recordings (quiet, dense, no drums, a cappella) and adjust;
+  check the palette heuristic's thresholds the same way.
 - [x] **Connect catalog selection to playback** (p2) [feature] (added 2026-10-22) (done 2026-12-29 21:25)
   Select a registered bundle/location and add playlist navigation while retaining
   checksum validation. SAM catalog support depends on complete provenance keys.

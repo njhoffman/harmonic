@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 #include <json/json.h>
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -60,6 +61,36 @@ struct Bundle : FeatureStream {
 };
 
 Bundle load_bundle(const std::filesystem::path& path, const std::filesystem::path& audio_override = {});
+
+// The scene controller: a few smoothed 0..1 controls computed once per recording from its
+// bundle, so visuals read stable values instead of raw features. Smoothing reads slightly
+// ahead (the song is known in advance). Vocals and drums use the presence-gated SAM
+// streams, bass only its raw level; a mix-only bundle falls back to mix features, with
+// voice held at 0 (unknown).
+enum class Control { energy, pulse, bass, voice, brightness, intensity };
+inline constexpr int control_count = 6;
+const char* control_name(Control control);
+
+struct Palette {
+    std::string name;
+    std::array<float, 3> base, glow, accent;
+};
+const std::vector<Palette>& all_palettes();
+const Palette& palette_named(const std::string& name);  // throws for an unknown name
+
+class SceneController {
+public:
+    explicit SceneController(const Bundle& bundle);
+    float value(Control control, double seconds) const;
+    bool has_voice() const { return has_voice_; }
+    // A palette from the track's overall tonal brightness and loudness; a stand-in for mood.
+    std::string suggested_palette() const;
+private:
+    std::array<std::vector<float>, control_count> controls_;
+    double hop_seconds_ = 0.02;
+    float mean_centroid_ = 0.5f, mean_level_db_ = -60;
+    bool has_voice_ = false;
+};
 
 // Line-timed lyrics (harmonic.lyrics.v1), kept outside the bundle and named by the
 // recording's source SHA-256 under lyrics_directory(). The file's correction is the
@@ -165,7 +196,12 @@ public:
         lyrics_offset_ = offset;
         lyrics_label_ = std::move(label);
     }
-    enum class View { graphs, combined, preset };
+    enum class View { graphs, combined, preset, controls };
+    // The controls and palette behind the graphs (backdrop) and in the controls view; nullptr: none.
+    void set_scene(const SceneController* scene, const Palette* palette) {
+        scene_ = scene;
+        palette_ = palette;
+    }
     void draw(const Bundle& bundle, double seconds, bool paused, double offset, bool relative,
               View view = View::graphs);
     void screenshot(const std::filesystem::path& path);
@@ -195,6 +231,10 @@ private:
     double lyrics_offset_ = 0;
     std::string lyrics_label_;
     std::string playlist_label_;
+    const SceneController* scene_ = nullptr;
+    const Palette* palette_ = nullptr;
+    void backdrop(double seconds, int width, int height);
+    void controls_panel(double seconds, float left, float span);
     std::vector<Vertex> vertices_;
 };
 

@@ -893,7 +893,7 @@ Play a bundle with feature graphs and optional projectM visuals.
 harmonic player BUNDLE [\-\-audio=PATH] [BUNDLE [\-\-audio=PATH] ...] [switches]
 .fi
 .PP
-Runs the native player, build/harmonic\-player (just build). Controls: Space play/pause; arrows seek 5 s (Shift: 30 s); Home restart; N absolute/normalized scale; R targets/residuals; G gated/raw sources; V preset/graphs view; comma/period offset \-/+10 ms; Backspace reset offset; S save the offset for this output device; L show/hide lyrics; [ and ] move lyrics \-/+100 ms; Shift+L save the lyric offset; Page Down/Page Up next/previous recording; click the track envelope to seek; Escape quit. Several bundles play in turn, each followed by its own \-\-audio when it was relocated; the next one loads while one plays. Lyrics are found by the recording's hash (harmonic lyrics import); check modes use only \-\-lyrics.
+Runs the native player, build/harmonic\-player (just build). Controls: Space play/pause; arrows seek 5 s (Shift: 30 s); Home restart; N absolute/normalized scale; R targets/residuals; G gated/raw sources; V change view (graphs, scene controls, preset); P next palette; comma/period offset \-/+10 ms; Backspace reset offset; S save the offset for this output device; L show/hide lyrics; [ and ] move lyrics \-/+100 ms; Shift+L save the lyric offset; Page Down/Page Up next/previous recording; click the track envelope to seek; Escape quit. Several bundles play in turn, each followed by its own \-\-audio when it was relocated; the next one loads while one plays. Lyrics are found by the recording's hash (harmonic lyrics import); check modes use only \-\-lyrics.
 .TP
 \fIBUNDLE ...\fR
 Analysis bundle directory or its manifest.json; several play in turn
@@ -908,7 +908,10 @@ A local projectM preset behind the graphs
 Preset texture directory; repeatable
 .TP
 \fB\-\-view=MODE\fR
-What the window shows (combined, preset, graphs; default: combined with a preset, else graphs)
+What the window shows (combined, preset, graphs, controls; default: combined with a preset, else graphs)
+.TP
+\fB\-\-palette=NAME\fR
+Backdrop colors; P cycles them while playing (ember, tide, dusk, moss, slate; default: from the recording)
 .TP
 \fB\-\-sources=MODE\fR
 Source graphs show SAM targets or residuals (targets, residuals; default: targets)
@@ -1075,6 +1078,24 @@ Player view: the preset alone, without graphs
 .TP
 \fBgraphs\fR
 Player view: the feature graphs alone
+.TP
+\fBcontrols\fR
+Player view: the scene controls with their curves
+.TP
+\fBember\fR
+Backdrop palette: warm red and orange, for bright, loud recordings
+.TP
+\fBtide\fR
+Backdrop palette: deep blue, for dark, quiet recordings
+.TP
+\fBdusk\fR
+Backdrop palette: violet and rose, for dark, loud recordings
+.TP
+\fBmoss\fR
+Backdrop palette: green, for bright, quiet recordings
+.TP
+\fBslate\fR
+Backdrop palette: neutral gray\-blue, for everything in between
 .TP
 \fBtargets\fR
 Source graphs show what SAM separated for each prompt

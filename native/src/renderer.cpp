@@ -233,6 +233,63 @@ void Renderer::unicode_text(float x, float y, const std::string& value, float si
     if (cut) for (int i = 0; i < 3; ++i) draw_glyph(U'.');
 }
 
+// A restrained vertical wash in the palette: darker with low intensity, a warmer low glow with
+// bass, a brief lift on drum hits, and brighter material shifting toward the accent color.
+void Renderer::backdrop(double seconds, int width, int height) {
+    const auto& p = *palette_;
+    const float energy = scene_->value(Control::energy, seconds), pulse = scene_->value(Control::pulse, seconds);
+    const float bass = scene_->value(Control::bass, seconds), intensity = scene_->value(Control::intensity, seconds);
+    const float brightness = scene_->value(Control::brightness, seconds);
+    constexpr int strips = 24;
+    const float strip = static_cast<float>(height) / strips;
+    for (int i = 0; i < strips; ++i) {
+        const float depth = static_cast<float>(i) / (strips - 1);  // 0 at the top, 1 at the bottom
+        const float dim = 0.45f + 0.40f * intensity + 0.15f * energy;
+        const float glow = depth * depth * (0.05f + 0.16f * bass) + 0.07f * pulse;
+        std::array<float, 3> color{};
+        for (int c = 0; c < 3; ++c) {
+            const float lit = std::lerp(p.glow[c], p.accent[c], brightness * 0.6f);
+            color[c] = std::lerp(p.base[c] * dim, lit, std::clamp(glow, 0.0f, 0.35f));
+        }
+        rect(0, i * strip, static_cast<float>(width), strip + 1, color[0], color[1], color[2]);
+    }
+}
+
+// One row per control: name, current value, and its curve from 6 s before to 4 s after now.
+void Renderer::controls_panel(double seconds, float left, float span) {
+    constexpr float top = 150, row = 46;
+    rect(left - 14, top - 12, span + 28, row * control_count + 18, 0.031f, 0.047f, 0.067f, 0.72f);
+    const auto& p = *palette_;
+    const float history_left = left + 300, history_width = span - 300;
+    for (int index = 0; index < control_count; ++index) {
+        const auto control = static_cast<Control>(index);
+        const float y = top + index * row;
+        const float value = scene_->value(control, seconds);
+        const bool unknown = control == Control::voice && !scene_->has_voice();
+        std::string name = control_name(control);
+        text(left, y + 6, unknown ? name + " (NO SAM)" : name, 1.4f, 0.65f, 0.77f, 0.83f);
+        text(left + 190, y + 6, number(value, 2), 1.4f, 0.51f, 0.65f, 0.73f);
+        rect(left, y + 24, 260, 10, 0.09f, 0.15f, 0.2f);
+        rect(left, y + 24, 260 * value, 10, p.glow[0], p.glow[1], p.glow[2]);
+        rect(history_left, y + 2, history_width, row - 8, 0.046f, 0.072f, 0.1f);
+        const int columns = static_cast<int>(history_width);
+        const float h = row - 12;
+        for (int col = 0; col < columns; col += 2) {
+            const double t = seconds - 6.0 + 10.0 * col / std::max(1, columns - 1);
+            if (t < 0) continue;
+            const float v = scene_->value(control, t);
+            const bool future = t > seconds;
+            rect(history_left + col, y + 4 + h * (1 - v), 2, 2, future ? p.accent[0] : p.glow[0],
+                 future ? p.accent[1] : p.glow[1], future ? p.accent[2] : p.glow[2]);
+        }
+        rect(history_left + history_width * 0.6f, y + 2, 1, row - 8, 0.87f, 0.96f, 0.94f);
+    }
+    text(history_left, top + row * control_count - 2, "-6S", 1.1f, 0.43f, 0.56f, 0.65f);
+    text(history_left + history_width * 0.6f - 12, top + row * control_count - 2, "NOW", 1.1f, 0.43f, 0.56f, 0.65f);
+    text(history_left + history_width - 30, top + row * control_count - 2, "+4S", 1.1f, 0.43f, 0.56f, 0.65f);
+    text(left, top + row * control_count - 2, "PALETTE " + p.name, 1.1f, p.accent[0], p.accent[1], p.accent[2]);
+}
+
 void Renderer::draw(const Bundle& bundle, double seconds, bool paused, double offset, bool relative, View view) {
     int width, height, pixels_w, pixels_h;
     SDL_GetWindowSize(window_, &width, &height);
@@ -252,19 +309,22 @@ void Renderer::draw(const Bundle& bundle, double seconds, bool paused, double of
     glEnable(GL_BLEND);
     glBlendEquation(GL_FUNC_ADD);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    if (view == View::graphs) {
+    const bool own_background = view == View::graphs || view == View::controls;
+    if (own_background) {
         glClearColor(0.031f, 0.047f, 0.067f, 1);
         glClear(GL_COLOR_BUFFER_BIT);
     }
     vertices_.clear();
     const float left = timeline_left, span = width - 2 * left;
-    if (view != View::graphs) {
+    if (own_background && scene_ && palette_) backdrop(seconds + offset, width, height);
+    if (!own_background) {
         rect(0, 0, width, 132, 0.031f, 0.047f, 0.067f, 0.85f);
         rect(0, 610, width, height - 610, 0.031f, 0.047f, 0.067f, 0.85f);
     }
     rect(0, 0, width, 4, 0.22f, 0.86f, 0.72f);
     text(left, 26, "HARMONIC", 3, 0.88f, 0.94f, 0.96f);
     text(left + 186, 34, view == View::graphs ? (bundle.sources.empty() ? "/ MIX INSPECTOR" : "/ SOURCE INSPECTOR") :
+        view == View::controls ? "/ SCENE CONTROLS" :
         (view == View::combined ? "/ PROJECTM + GRAPHS" : "/ PROJECTM"), 1.5f, 0.43f, 0.56f, 0.65f);
     unicode_text(left, 63, bundle.audio_path.stem().string(), 21, span - 240, 0.85f, 0.9f, 0.94f);
     text(width - 240, 70, time_text(seconds) + " / " + time_text(bundle.duration()), 2, 0.25f, 0.88f, 0.75f);
@@ -282,7 +342,8 @@ void Renderer::draw(const Bundle& bundle, double seconds, bool paused, double of
     text(width - 270, 109, "OFFSET " + number(offset * 1000, 0) + " MS" +
          (offset_label_.empty() ? "" : " " + offset_label_), 1.5f, 0.51f, 0.65f, 0.73f);
 
-    if (view != View::preset) {
+    if (view == View::controls) controls_panel(seconds + offset, left, span);
+    if (view == View::graphs || view == View::combined) {
         constexpr float top = 154, graph_height = 270;
         rect(left - 14, top - 16, span + 28, graph_height + 57, 0.046f, 0.072f, 0.1f,
              view == View::combined ? 0.7f : 1.0f);
@@ -398,10 +459,10 @@ void Renderer::draw(const Bundle& bundle, double seconds, bool paused, double of
         }
     }
 
-    if (view != View::graphs) rect(left - 14, 464, span + 28, 141, 0.031f, 0.047f, 0.067f, 0.8f);
+    if (!own_background) rect(left - 14, 464, span + 28, 141, 0.031f, 0.047f, 0.067f, 0.8f);
     text(left, 470, "TRACK ENVELOPE / CLICK TO SEEK", 1.4f, 0.51f, 0.65f, 0.73f);
     constexpr float envelope_top = 494, envelope_height = 105;
-    rect(left, envelope_top, span, envelope_height, 0.046f, 0.072f, 0.1f, view == View::graphs ? 1.0f : 0.65f);
+    rect(left, envelope_top, span, envelope_height, 0.046f, 0.072f, 0.1f, own_background ? 1.0f : 0.65f);
     const int columns = static_cast<int>(span);
     const float amplitude_scale = relative ? bundle.rms_scale : 1;
     for (int x = 0; x < columns; ++x) {
@@ -442,7 +503,8 @@ void Renderer::draw(const Bundle& bundle, double seconds, bool paused, double of
                  number(lyrics_offset_ * 1000, 0) + " MS" + (lyrics_label_.empty() ? "" : " " + lyrics_label_),
                  1.3f, 0.51f, 0.65f, 0.73f);
     } else {
-        text(left, 690, view == View::graphs ? "ORIGINAL MIX / 48 KHZ STEREO / 64 LOG BANDS / 50 FRAMES PER SECOND" :
+        text(left, 690, view == View::controls ? "SCENE CONTROLS / P CHANGE PALETTE / V CHANGE VIEW" :
+            view == View::graphs ? "ORIGINAL MIX / 48 KHZ STEREO / 64 LOG BANDS / 50 FRAMES PER SECOND" :
             (view == View::combined ? "ORIGINAL MIX / PROJECTM + GRAPHS / V CHANGE VIEW" :
                                      "ORIGINAL MIX / PROJECTM / V CHANGE VIEW"), 1.3f, 0.3f, 0.43f, 0.52f);
     }

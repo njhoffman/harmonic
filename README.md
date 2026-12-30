@@ -225,7 +225,8 @@ Controls:
 | Seek | Click the track envelope; Left/Right for 5 seconds; Shift+Left/Right for 30 seconds |
 | Restart | Home or Restart |
 | Switch absolute/track-normalized display | N or the scale button |
-| Cycle combined, preset, and graph views when a preset is loaded | V |
+| Cycle graphs, scene controls, and (with a preset) combined and preset views | V |
+| Next backdrop palette | P |
 | Adjust visual synchronization | Comma/period: -/+10 ms; Backspace: reset to 0 |
 | Save the offset for this output device | S |
 | Show/hide lyrics | L |
@@ -791,6 +792,37 @@ outputs remain supported. Source features are extracted **after** audio stitchin
 so internal chunk seams do not become new zero-padded analysis-window edges.
 Playback remains the original stereo mix; its final source readouts hold at the
 last source sample. Job inputs and benchmark WAVs are retained for review.
+
+## Scene controls and palettes
+
+The scene controller turns a bundle into six smoothed 0..1 controls, computed
+once when a recording loads, so visuals read stable values instead of raw
+features:
+
+| Control | From a SAM bundle | From a mix-only bundle |
+| --- | --- | --- |
+| `energy` | mix level against the track's own range, smoothed over about 2 s | the same |
+| `pulse` | onsets of the presence-gated drum target: instant rise, 150 ms decay | mix onsets |
+| `bass` | the bass target's raw level (never presence; bass is `low_confidence`) | mix bands up to 150 Hz |
+| `voice` | level of the presence-gated vocal target; 0 while the gate is closed | unknown, held at 0 |
+| `brightness` | where the mix's spectral power sits | the same |
+| `intensity` | the mix level averaged over 8 s, centered: section-scale build | the same |
+
+Each recording is normalized to its own range. Because the whole song is
+known in advance, smoothing reads slightly ahead (0.05-0.25 s; `pulse` not at
+all), so a control starts moving with the sound rather than after it. The
+`controls` view (V while playing, or `--view controls`) shows each control's
+value and its curve from 6 s before to 4 s after now; `--inspect` prints the
+controls at `--start` with the chosen palette.
+
+The first consumer is a restrained backdrop behind the graphs and the controls
+view: a vertical wash in the recording's palette, brighter with intensity and
+energy, with a low glow that follows the bass and a brief lift on drum hits.
+There are five hand-made palettes, `ember`, `tide`, `dusk`, `moss` and
+`slate`. Until a mood tagger exists, each recording gets one from its overall
+tonal brightness and loudness; `--palette NAME` or P (which keeps its choice
+for the rest of a list) overrides it. Scenes in phase 4 will read the same
+controls.
 
 ## Lyrics from LRC files
 

@@ -109,6 +109,7 @@ PRESET = "~/ghq/github.com/projectM-visualizer/presets-cream-of-the-crop/Wavefor
 SONG_PLAN = "data/sam-jobs/billie-jean-song-v0.12.0/plan.json"
 SONG_RESULT = "data/sam-results/billie-jean-song-v0.12.0"
 LRC = "'data/tracks/Michael Jackson - Billie Jean.lrc'"
+PALETTES = ("ember", "tide", "dusk", "moss", "slate")
 LYRICS_FILES = (("~/.local/share/harmonic/lyrics/SHA256.json",
                  "One recording's lyrics, named by its source-file SHA-256"),)
 LYRICS_ENVIRONMENT = (("HARMONIC_LYRICS_DIR", "Where lyrics files live (default: $XDG_DATA_HOME/harmonic/lyrics)"),
@@ -449,7 +450,7 @@ PLAYER = Command(
     "player", "Play a bundle with feature graphs and optional projectM visuals",
     description="Runs the native player, build/harmonic-player (just build). Controls: Space play/pause; "
                 "arrows seek 5 s (Shift: 30 s); Home restart; N absolute/normalized scale; R targets/residuals; "
-                "G gated/raw sources; V preset/graphs view; comma/period offset -/+10 ms; Backspace reset offset; "
+                "G gated/raw sources; V change view (graphs, scene controls, preset); P next palette; comma/period offset -/+10 ms; Backspace reset offset; "
                 "S save the offset for this output device; L show/hide lyrics; [ and ] move lyrics -/+100 ms; "
                 "Shift+L save the lyric offset; Page Down/Page Up next/previous recording; click the track "
                 "envelope to seek; Escape quit. Several bundles play in turn, each followed by its own "
@@ -464,8 +465,10 @@ PLAYER = Command(
         Switch("--preset", "A local projectM preset behind the graphs", value="FILE", type="path", complete="file"),
         Switch("--textures", "Preset texture directory; repeatable", value="PATH", type="path", complete="dir",
                repeat=True),
-        Switch("--view", "What the window shows", value="MODE", choices=("combined", "preset", "graphs"),
+        Switch("--view", "What the window shows", value="MODE", choices=("combined", "preset", "graphs", "controls"),
                shown_default="combined with a preset, else graphs"),
+        Switch("--palette", "Backdrop colors; P cycles them while playing", value="NAME", choices=PALETTES,
+               shown_default="from the recording"),
         Switch("--sources", "Source graphs show SAM targets or residuals", value="MODE",
                choices=("targets", "residuals"), shown_default="targets"),
         Switch("--raw-sources", "Show ungated SAM streams where presence-gated ones exist"),
@@ -565,6 +568,24 @@ TOPICS = {topic.name: topic for topic in (
           "The default without a preset: spectrum, RMS, peak and onset graphs, and source graphs when the "
           "bundle has SAM features.",
           ((f"harmonic player {BUNDLE} --view=graphs", "Only the graphs"),)),
+    Topic("controls", "Player view: the scene controls with their curves",
+          ("harmonic player BUNDLE --view=controls",),
+          "Six smoothed 0..1 controls computed from the bundle: energy, pulse (drum hits), bass, voice, "
+          "brightness and intensity, each with its curve from 6 s before to 4 s after now. Vocals and drums "
+          "come from the presence-gated SAM streams, bass from its raw level; a mix-only bundle uses mix "
+          "features and shows voice as unknown. V cycles to it while playing.",
+          ((f"harmonic player {BUNDLE} --view=controls", "Watch the controls while playing"),)),
+    *(Topic(name, f"Backdrop palette: {description}",
+            (f"harmonic player BUNDLE --palette={name}",),
+            "The palette colors the backdrop behind the graphs and the controls view. Without --palette "
+            "each recording gets one from its overall tonal brightness and loudness (a stand-in for mood "
+            "until a tagger exists); P cycles the palettes while playing.",
+            ((f"harmonic player {BUNDLE} --palette={name}", f"Play with the {name} palette"),))
+      for name, description in (("ember", "warm red and orange, for bright, loud recordings"),
+                                ("tide", "deep blue, for dark, quiet recordings"),
+                                ("dusk", "violet and rose, for dark, loud recordings"),
+                                ("moss", "green, for bright, quiet recordings"),
+                                ("slate", "neutral gray-blue, for everything in between"))),
     Topic("targets", "Source graphs show what SAM separated for each prompt",
           ("harmonic player BUNDLE --sources=targets",),
           "The default source mode: each graph is the separated target of one prompt (vocals, drums, bass). "

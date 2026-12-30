@@ -293,7 +293,7 @@ class GeneratedFileTests(unittest.TestCase):
                                 env={"PATH": os.environ["PATH"], "HISTFILE": ""}, timeout=10)
         first, second, third = result.stdout.split("--\n")
         self.assertEqual(set(first.split()), {"prepare", "prepare-song", "prepare-vocal-benchmark", "prepare-musdb"})
-        self.assertEqual(set(second.split()), {"combined", "preset", "graphs"})
+        self.assertEqual(set(second.split()), {"combined", "preset", "graphs", "controls"})
         self.assertEqual(third.split(), ["--seed"])
 
     def test_manpage_covers_every_command_and_topic(self):

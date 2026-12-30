@@ -16,6 +16,7 @@ struct Entry {
 struct Options {
     std::vector<Entry> entries;  // played in order; more than one only for interactive playback
     std::filesystem::path render_check, preset, compositor_check, frame_report, lyrics;
+    std::string palette;  // empty: each recording's suggested palette
     std::vector<std::string> textures;
     bool help = false, version = false, inspect = false, audio_check = false, no_lyrics = false;
     bool explicit_view = false, residuals = false, raw_sources = false, fullscreen = false, explicit_offset = false, save_offset = false;
@@ -28,6 +29,7 @@ const char* view_name(harmonic::Renderer::View view) {
     switch (view) {
     case harmonic::Renderer::View::combined: return "combined";
     case harmonic::Renderer::View::preset: return "preset";
+    case harmonic::Renderer::View::controls: return "controls";
     default: return "graphs";
     }
 }
@@ -42,7 +44,8 @@ void usage() {
         "  --audio PATH          Relocated audio of the bundle before it (checksum must match)\n"
         "  --preset FILE         Play a local projectM preset behind the graph UI\n"
         "  --textures PATH       Preset texture directory (repeatable)\n"
-        "  --view MODE           combined, preset, or graphs (default: combined with preset)\n"
+        "  --view MODE           combined, preset, graphs, or controls (default: combined with preset)\n"
+        "  --palette NAME        ember, tide, dusk, moss, or slate (default: from the recording)\n"
         "  --sources MODE        Show SAM targets (default) or residuals in source graphs\n"
         "  --raw-sources         Show ungated SAM streams where presence-gated ones exist\n"
         "  --lyrics FILE         A lyrics file to show instead of the recording's own\n"
@@ -63,7 +66,8 @@ void usage() {
         "\nSeveral bundles play in turn (interactive playback only).\n"
         "\nControls: Space play/pause; arrows seek 5s (Shift: 30s); Home restart;\n"
         "Page Down/Page Up next/previous recording;\n"
-        "N absolute/normalized scale; R targets/residuals; G gated/raw sources; V preset/graphs view; comma/period offset -/+10ms;\n"
+        "N absolute/normalized scale; R targets/residuals; G gated/raw sources; V change view (graphs, scene controls,\n"
+        "preset); P next palette; comma/period offset -/+10ms;\n"
         "Backspace reset offset; S save offset for this output device; L show/hide lyrics;\n"
         "[/] lyrics -/+100ms; Shift+L save the lyric offset; click the track envelope to seek;\n"
         "Escape quit. Saved offsets live in $XDG_CONFIG_HOME/harmonic/calibration.json; lyrics\n"
@@ -100,7 +104,8 @@ Options parse(int argc, char** argv) {
             if (mode == "combined") options.view = harmonic::Renderer::View::combined;
             else if (mode == "preset") options.view = harmonic::Renderer::View::preset;
             else if (mode == "graphs") options.view = harmonic::Renderer::View::graphs;
-            else throw std::runtime_error("View must be combined, preset, or graphs");
+            else if (mode == "controls") options.view = harmonic::Renderer::View::controls;
+            else throw std::runtime_error("View must be combined, preset, graphs, or controls");
             options.explicit_view = true;
         }
         else if (argument == "--sources") {
@@ -109,6 +114,10 @@ Options parse(int argc, char** argv) {
             options.residuals = mode == "residuals";
         }
         else if (argument == "--raw-sources") options.raw_sources = true;
+        else if (argument == "--palette") {
+            options.palette = value();
+            harmonic::palette_named(options.palette);  // refuses an unknown name now
+        }
         else if (argument == "--lyrics") options.lyrics = value();
         else if (argument == "--no-lyrics") options.no_lyrics = true;
         else if (argument == "--start") options.start = numeric(value());
@@ -152,7 +161,8 @@ Options parse(int argc, char** argv) {
     if (options.no_lyrics && !options.lyrics.empty()) throw std::runtime_error("Choose --lyrics or --no-lyrics");
     if (options.start < 0 || options.exit_after < 0) throw std::runtime_error("Start and exit-after must be nonnegative");
     if (options.preset.empty() && (!options.textures.empty() || !options.compositor_check.empty() ||
-                                  options.view != harmonic::Renderer::View::graphs))
+                                  options.view == harmonic::Renderer::View::combined ||
+                                  options.view == harmonic::Renderer::View::preset))
         throw std::runtime_error("Preset view, texture paths, and compositor-check require --preset FILE");
     if (!options.preset.empty()) {
         if (options.inspect || options.audio_check) throw std::runtime_error("Preset options require playback or a video check mode");
@@ -181,6 +191,7 @@ struct Recording {
     harmonic::Bundle bundle;
     std::vector<float> audio;
     std::optional<harmonic::Lyrics> lyrics;
+    std::unique_ptr<harmonic::SceneController> scene;
 };
 
 std::unique_ptr<Recording> load_recording(const Entry& entry, const Options& options, bool check_mode) {
@@ -214,6 +225,7 @@ std::unique_ptr<Recording> load_recording(const Entry& entry, const Options& opt
     if (lyrics)
         std::cout << "🟢 Lyrics: " << lyrics->lines.size() << " lines, offset " << lyrics->offset_ms << " ms ("
                   << lyrics->path.string() << ")\n";
+    recording->scene = std::make_unique<harmonic::SceneController>(bundle);
     return recording;
 }
 
@@ -232,6 +244,10 @@ Loaded load_from(const Options& options, std::ptrdiff_t index, int step) {
         }
     }
     return {};
+}
+
+const harmonic::Palette& palette_for(const Recording& recording, const std::string& chosen) {
+    return harmonic::palette_named(chosen.empty() ? recording.scene->suggested_palette() : chosen);
 }
 
 void check(bool result, const char* operation) {
@@ -312,8 +328,14 @@ int main(int argc, char** argv) {
         }
         if (options.inspect) {
             const auto& bundle = current->bundle;
-            if (!bundle.sources.empty()) {
-                Json::Value diagnostics;
+            Json::Value diagnostics;
+            for (int index = 0; index < harmonic::control_count; ++index) {
+                const auto control = static_cast<harmonic::Control>(index);
+                diagnostics["controls"][harmonic::control_name(control)] = current->scene->value(control, options.start);
+            }
+            diagnostics["palette"] = palette_for(*current, options.palette).name;
+            diagnostics["suggested_palette"] = current->scene->suggested_palette();
+            {
                 for (const auto& source : bundle.sources) {
                     Json::Value item;
                     item["name"] = source.name;
@@ -336,10 +358,10 @@ int main(int argc, char** argv) {
                     }
                     diagnostics["source_features"].append(item);
                 }
-                Json::StreamWriterBuilder writer;
-                writer["indentation"] = "";
-                std::cout << Json::writeString(writer, diagnostics) << '\n';
             }
+            Json::StreamWriterBuilder writer;
+            writer["indentation"] = "";
+            std::cout << Json::writeString(writer, diagnostics) << '\n';
             return 0;
         }
         const bool video_check = !options.render_check.empty() || !options.compositor_check.empty();
@@ -353,6 +375,7 @@ int main(int argc, char** argv) {
             harmonic::Renderer renderer(1280, 720, true);
             if (!renderer.font_file().empty()) std::cout << "🔵 Text font: " << renderer.font_file() << '\n';
             if (lyrics) renderer.set_lyrics(&*lyrics, lyrics->offset_ms / 1000, "");
+            renderer.set_scene(current->scene.get(), &palette_for(*current, options.palette));
             renderer.set_residuals(options.residuals);
             renderer.set_raw_sources(options.raw_sources);
             std::unique_ptr<harmonic::PresetRenderer> preset;
@@ -364,7 +387,7 @@ int main(int argc, char** argv) {
             harmonic::Progress progress("Rendering playback preview", options.render_frames);
             for (int frame = 0; frame < options.render_frames; ++frame) {
                 const double seconds = std::min(options.start + frame / 60.0, bundle.duration());
-                if (preset && options.view != harmonic::Renderer::View::graphs) {
+                if (preset && (options.view == harmonic::Renderer::View::combined || options.view == harmonic::Renderer::View::preset)) {
                     int width = 0, height = 0;
                     SDL_GetWindowSizeInPixels(renderer.window(), &width, &height);
                     preset->draw(std::clamp(seconds + options.offset_ms / 1000, 0.0, bundle.duration()), width, height);
@@ -455,8 +478,20 @@ int main(int argc, char** argv) {
             }
         };
         auto view = options.view;
+        std::string palette_choice = options.palette;  // P or --palette: kept for every recording
+        auto update_scene = [&] {
+            renderer.set_scene(current->scene.get(), &palette_for(*current, palette_choice));
+        };
+        update_scene();
+        auto next_palette = [&] {
+            const auto& list = harmonic::all_palettes();
+            const auto& now = palette_for(*current, palette_choice);
+            const auto at = std::find_if(list.begin(), list.end(), [&](const auto& item) { return item.name == now.name; });
+            palette_choice = (at + 1 == list.end() ? list.front() : *(at + 1)).name;
+            update_scene();
+        };
         auto prepare_preset = [&](double position) {
-            if (preset && view != harmonic::Renderer::View::graphs) {
+            if (preset && (view == harmonic::Renderer::View::combined || view == harmonic::Renderer::View::preset)) {
                 int width = 0, height = 0;
                 SDL_GetWindowSizeInPixels(renderer.window(), &width, &height);
                 if (width > 0 && height > 0) preset->draw(std::clamp(position + offset, 0.0, current->bundle.duration()), width, height);
@@ -524,6 +559,7 @@ int main(int argc, char** argv) {
             if (had_preset) preset = std::make_unique<harmonic::PresetRenderer>(current->audio, options.preset, options.textures);
             lyrics_offset = current->lyrics ? current->lyrics->offset_ms / 1000 : 0;
             update_lyrics();
+            update_scene();
             update_position_label();
             seek(0);
             transport->resume();
@@ -583,13 +619,16 @@ int main(int argc, char** argv) {
                         renderer.set_raw_sources(raw_sources);
                         break;
                     case SDLK_N: relative = !relative; break;
-                    case SDLK_V:
-                        if (preset) {
-                            if (view == harmonic::Renderer::View::combined) view = harmonic::Renderer::View::preset;
-                            else if (view == harmonic::Renderer::View::preset) view = harmonic::Renderer::View::graphs;
-                            else { view = harmonic::Renderer::View::combined; reset_preset(); }
-                        }
+                    case SDLK_V: {
+                        // graphs -> controls -> (combined -> preset ->) graphs
+                        using View = harmonic::Renderer::View;
+                        if (view == View::graphs) view = View::controls;
+                        else if (view == View::controls && preset) { view = View::combined; reset_preset(); }
+                        else if (view == View::combined) view = View::preset;
+                        else view = View::graphs;
                         break;
+                    }
+                    case SDLK_P: next_palette(); break;
                     case SDLK_COMMA: set_offset(std::max(-harmonic::max_offset_seconds, offset - 0.01)); break;
                     case SDLK_PERIOD: set_offset(std::min(harmonic::max_offset_seconds, offset + 0.01)); break;
                     case SDLK_S: save_offset(); break;

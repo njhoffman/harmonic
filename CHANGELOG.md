@@ -5,6 +5,28 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-29
+
+### Added
+
+- A scene controller in the player: six smoothed 0..1 controls computed from each bundle
+  (energy, pulse, bass, voice, brightness and intensity). Vocals and drums come from the
+  presence-gated SAM streams and bass from its raw level; a mix-only bundle uses mix features
+  and holds voice at 0. Smoothing reads slightly ahead, since the whole song is known.
+- A `controls` view (`--view controls`, or V while playing) with each control's value and its
+  curve from 6 s before to 4 s after now. `--inspect` prints the controls at `--start` and the
+  palette.
+- A restrained palette backdrop behind the graphs and the controls view that follows
+  intensity, energy, bass and drum hits. Five palettes (`ember`, `tide`, `dusk`, `moss`,
+  `slate`); each recording gets one from its tonal brightness and loudness until a mood
+  tagger exists, and `--palette NAME` or P overrides it. `harmonic help PALETTE` describes each.
+
+### Changed
+
+- V now cycles graphs, scene controls and, with a preset, the combined and preset views;
+  without a preset it switches between graphs and controls.
+- `--inspect` always prints its JSON line, now also for mix-only bundles.
+
 ## [0.35.0] - 2026-12-29
 
 ### Added
@@ -1219,7 +1241,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.35.0...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.36.0...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1301,3 +1323,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.33.0]: https://github.com/njhoffman/harmonic/tree/v0.33.0
 [0.34.0]: https://github.com/njhoffman/harmonic/tree/v0.34.0
 [0.35.0]: https://github.com/njhoffman/harmonic/tree/v0.35.0
+[0.36.0]: https://github.com/njhoffman/harmonic/tree/v0.36.0

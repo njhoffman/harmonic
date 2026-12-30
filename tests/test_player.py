@@ -330,6 +330,47 @@ class NativeIntegrationTests(unittest.TestCase):
         self.assertNotEqual(broken.returncode, 0)
         self.assertIn("None of the bundles could be played", broken.stderr)
 
+    def inspect_json(self, *arguments) -> dict:
+        result = self.invoke("--inspect", *arguments)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(next(line for line in result.stdout.splitlines() if line.startswith("{")))
+
+    def test_scene_controls_are_bounded_and_fall_back_to_mix_features(self):
+        names = {"energy", "pulse", "bass", "voice", "brightness", "intensity"}
+        for start in ("0", "0.5", "1.0", "1.99"):
+            with self.subTest(start=start):
+                data = self.inspect_json("--start", start)
+                self.assertEqual(set(data["controls"]), names)
+                for name, value in data["controls"].items():
+                    self.assertGreaterEqual(value, 0, name)
+                    self.assertLessEqual(value, 1, name)
+                # A mix-only bundle has no vocal stream: voice is unknown, held at 0.
+                self.assertEqual(data["controls"]["voice"], 0)
+                self.assertIn(data["palette"], {"ember", "tide", "dusk", "moss", "slate"})
+                self.assertEqual(data["palette"], data["suggested_palette"])
+
+    def test_palette_choice_is_validated_and_overrides_the_suggestion(self):
+        suggested = self.inspect_json()["suggested_palette"]
+        other = "ember" if suggested != "ember" else "tide"
+        data = self.inspect_json("--palette", other)
+        self.assertEqual((data["palette"], data["suggested_palette"]), (other, suggested))
+        result = self.invoke("--inspect", "--palette", "neon")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unknown palette neon", result.stderr)
+
+    def test_controls_view_renders_without_a_preset(self):
+        frames = {}
+        for view in ("graphs", "controls"):
+            output = self.root / f"{view}.ppm"
+            result = self.invoke("--render-check", str(output), "--view", view, "--start", "1")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            frames[view] = output.read_bytes()
+        self.assertNotEqual(frames["graphs"], frames["controls"])
+        for palette in ("ember", "tide"):
+            output = self.root / f"{palette}.ppm"
+            self.assertEqual(self.invoke("--render-check", str(output), "--palette", palette).returncode, 0)
+        self.assertNotEqual((self.root / "ember.ppm").read_bytes(), (self.root / "tide.ppm").read_bytes())
+
     def test_playback_finds_its_lyrics_and_survives_broken_ones(self):
         report = str(self.root / "frames.json")
         path = self.write_lyrics(self.lyrics_document())
