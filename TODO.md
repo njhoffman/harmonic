@@ -150,7 +150,7 @@ Local evidence is ignored by Git. See the
   even though 10 s scored slightly better on MUSDB18 (0.880 against 0.862).
   Bass keeps the same 20 s chunks for now: MUSDB favoured 10 s for bass, and
   per-target chunk lengths would need separate plans.
-- [~] **Gate vocal targets where presence is low** (p1) [feature]
+- [ ] **Gate vocal targets where presence is low** (p1) [feature]
   On Billie Jean the `singing voice` target carries the mix before the vocal
   enters (presence 0.08 at 15-23 s), and MUSDB absent targets are always filled
   with a whole instrument. Decide whether the gate belongs in the feature
@@ -251,7 +251,7 @@ Local evidence is ignored by Git. See the
   first-second misses are model errors at the job start; in set 17 a faint voice
   appears about 2 s after the flagged second, so that window is a false alarm
   next to a brief real vocal.
-- [~] **Find a bass presence prompt that does not fire on guitar** (p2) [test]
+- [ ] **Find a bass presence prompt that does not fire on guitar** (p2) [test]
   Owner listening (2026-12-03) heard guitar in every absent-bass target that
   `bass guitar playing` presence scored 0.66-0.99 (sets 6, 9, 12, 25, 26). Score
   alternative presence prompts ("bass", "bass line", "electric bass", "low bass
@@ -561,8 +561,24 @@ Local evidence is ignored by Git. See the
   `push-releases` uses the same comparison. **Done (v0.22.10):** both recipes set
   `LC_ALL=C`.
 
-- [ ] **Import line-timed lyrics with manual timing correction** (p2) [feature]
+- [x] **Import line-timed lyrics with manual timing correction** (p2) [feature] (done 2026-12-29 20:50)
   Preserve recording identity, lyric provenance, and user adjustments.
+  **Plan (owner, 2026-12-29):** local LRC files first (LRCLIB later), stored
+  outside the immutable bundles as `harmonic.lyrics.v1` JSON named by the
+  source SHA-256 under `$XDG_DATA_HOME/harmonic/lyrics/`
+  (`HARMONIC_LYRICS_DIR` overrides). `harmonic lyrics import|show|offset`;
+  `harmonic catalog import` picks up a `Track.lrc` beside `Track.mp3`. The
+  player shows the current and next line with the existing ASCII font
+  (Unicode is the next item); L hides them, `[`/`]` move them 100 ms, Shift+L
+  saves the correction.
+  **Done (v0.32.0):** as planned. Python and native readers refuse the same
+  malformed files (shared cases in `tests/test_player.py`); the keys and
+  Shift+L save were checked on a private Xvfb.
+- [ ] **Import lyrics from LRCLIB** (p3) [feature] (added 2026-12-29)
+  Look up synced lyrics by artist, title, album and duration
+  (lrclib.net/docs), write the same `harmonic.lyrics.v1` file with the
+  provider in `source`, and keep it opt-in (network). Check that its terms
+  allow local caching before using it.
 - [ ] **Support Unicode text rendering** (p2) [feature]
   Replace the ASCII bitmap font before translated lyrics/non-ASCII metadata.
 - [ ] **Evaluate one mood/genre tagger** (p2) [feature]
@@ -666,28 +682,6 @@ Local evidence is ignored by Git. See the
   outputs adapt into schema-2 bundles; the adapter writes schema 3 since
   v0.18.0. Retitle the section and update the sentence.
   **Done (v0.20.1).**
-
-## Help format (2026-12-12)
-
-- [x] **Help and completion in help-format v1, with its completion data.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 06:05)
-  `harmonic`: the "--help format" and its "Completion data" rule in `~/.claude/CLAUDE.md` (settled with
-  the musicman and fzf-tab sessions, 2026-12-11/12; fzf-tab's list and previews read it):
-  - `--help`, `SUB --help`, `-h` and `help SUB` the same text: line 1 `NAME [SUB] - summary` (at most
-    70 characters, no final period), then Usage, Description, Commands, Arguments, Switches,
-    Environment, Files, Examples, See also; colored when it can be (CLICOLOR_FORCE, NO_COLOR),
-    width from FZF_PREVIEW_COLUMNS/COLUMNS, under 300 ms (timed in the tests), no side effects.
-  - A man page and zsh and bash completions from the same spec as the help; a test fails when one
-    is missing or out of date.
-  - Every completion item has a description and something to preview: subcommands their line-1
-    summary and help, switches their Switches entry, literal values (modes, names, fields) a
-    one-line summary and a `harmonic help TOPIC` page (help-format v1: Usage, Description, Examples;
-    an unknown topic exits non-zero). Subcommands and switches in separate completion groups.
-  - Fields, where there are any: `FIELD:VALUE` filters (`~FIELD:VALUE` excludes), `FIELD=VALUE`,
-    `FIELD=+VALUE`, `FIELD=-VALUE` assign.
-  - Examples: 2 to 5 whole commands starting with the tool's name, copyable as typed, each with
-    its explanation at indent 6; fzf-tab's examples group offers them as completions.
-  When it lands, `~/.shell`'s `ftb_help_preview_commands` (zsh/plugin-configs/fzf-tab.zsh) gets
-  `harmonic`, so fzf-tab previews their help.
 
 ## Completed
 
@@ -874,3 +868,25 @@ Local evidence is ignored by Git. See the
   difficulties, improving accuracy, explorer guide, glossary. Tests check that
   every cross-link and every glossary anchor used by the explorer's help
   exists.
+
+### Help format (completed 2026-12-12)
+
+- [x] **Help and completion in help-format v1, with its completion data.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 06:05)
+  `harmonic`: the "--help format" and its "Completion data" rule in `~/.claude/CLAUDE.md` (settled with
+  the musicman and fzf-tab sessions, 2026-12-11/12; fzf-tab's list and previews read it):
+  - `--help`, `SUB --help`, `-h` and `help SUB` the same text: line 1 `NAME [SUB] - summary` (at most
+    70 characters, no final period), then Usage, Description, Commands, Arguments, Switches,
+    Environment, Files, Examples, See also; colored when it can be (CLICOLOR_FORCE, NO_COLOR),
+    width from FZF_PREVIEW_COLUMNS/COLUMNS, under 300 ms (timed in the tests), no side effects.
+  - A man page and zsh and bash completions from the same spec as the help; a test fails when one
+    is missing or out of date.
+  - Every completion item has a description and something to preview: subcommands their line-1
+    summary and help, switches their Switches entry, literal values (modes, names, fields) a
+    one-line summary and a `harmonic help TOPIC` page (help-format v1: Usage, Description, Examples;
+    an unknown topic exits non-zero). Subcommands and switches in separate completion groups.
+  - Fields, where there are any: `FIELD:VALUE` filters (`~FIELD:VALUE` excludes), `FIELD=VALUE`,
+    `FIELD=+VALUE`, `FIELD=-VALUE` assign.
+  - Examples: 2 to 5 whole commands starting with the tool's name, copyable as typed, each with
+    its explanation at indent 6; fzf-tab's examples group offers them as completions.
+  When it lands, `~/.shell`'s `ftb_help_preview_commands` (zsh/plugin-configs/fzf-tab.zsh) gets
+  `harmonic`, so fzf-tab previews their help.

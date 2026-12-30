@@ -14,6 +14,7 @@ import wave
 import numpy as np
 
 from harmonic_analysis.analysis import analyze, sha256_file
+from harmonic_analysis import lyrics as lyrics_module
 
 PLAYER = Path(os.environ.get("HARMONIC_PLAYER", "build/harmonic-player")).resolve()
 
@@ -36,9 +37,10 @@ class NativeIntegrationTests(unittest.TestCase):
             self.manifest_path = analyze(self.audio, self.root / "bundle")
 
     def invoke(self, *arguments, interactive=False, config=None):
-        # Never read or write the owner's saved offsets.
+        # Never read or write the owner's saved offsets or lyrics.
         environment = dict(os.environ, SDL_AUDIODRIVER="dummy",
-                           XDG_CONFIG_HOME=str(config or self.root / "config"))
+                           XDG_CONFIG_HOME=str(config or self.root / "config"),
+                           HARMONIC_LYRICS_DIR=str(self.root / "lyrics"))
         if interactive:
             environment["SDL_VIDEODRIVER"] = "offscreen"
         return subprocess.run([str(PLAYER), str(self.manifest_path), *arguments],
@@ -193,6 +195,78 @@ class NativeIntegrationTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(message, result.stderr)
         self.assertFalse(Path(report).exists())
+
+    def lyrics_document(self) -> dict:
+        manifest = json.loads(self.manifest_path.read_text())
+        lrc = self.root / "tone.lrc"
+        lrc.write_text("[00:00.50]First line\n[00:01.00]Caf\u00e9 second\n")
+        return lyrics_module.build(lrc, manifest["source"]["sha256"], manifest["audio"]["sample_count"])
+
+    def write_lyrics(self, document: dict, path: Path | None = None) -> Path:
+        path = path or self.root / "lyrics" / f"{document['recording']['source_sha256']}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(document))
+        return path
+
+    def test_lyrics_file_is_validated_like_the_python_reader(self):
+        document = self.lyrics_document()
+        path = self.write_lyrics(document, self.root / "explicit.json")
+        result = self.invoke("--inspect", "--lyrics", str(path))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Lyrics: 2 lines, offset 0 ms", result.stdout)
+        recording = document["recording"]
+        line = document["lines"][0]
+        invalid = {
+            "kind": {**document, "kind": "harmonic.lyrics.v0"},
+            "recording": {**document, "recording": {**recording, "source_sha256": "c" * 64}},
+            "sample count": {**document, "recording": {**recording, "sample_count": recording["sample_count"] + 1}},
+            "order": {**document, "lines": list(reversed(document["lines"]))},
+            "past the end": {**document, "lines": [{**line, "end_sample": recording["sample_count"] + 1}]},
+            "empty text": {**document, "lines": [{**line, "text": ""}]},
+            "offset range": {**document, "correction": {"offset_ms": 30001, "set": None}},
+        }
+        for name, value in invalid.items():
+            with self.subTest(name):
+                with self.assertRaises(ValueError):
+                    lyrics_module.validate(value, recording["source_sha256"], recording["sample_count"])
+                self.write_lyrics(value, path)
+                result = self.invoke("--inspect", "--lyrics", str(path))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Lyrics", result.stderr)
+
+    def test_check_modes_read_only_explicit_lyrics(self):
+        broken = self.lyrics_document()
+        broken["kind"] = "broken"
+        self.write_lyrics(broken)
+        result = self.invoke("--inspect")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("Lyrics", result.stdout + result.stderr)
+        options = self.invoke("--inspect", "--lyrics", "x.json", "--no-lyrics")
+        self.assertNotEqual(options.returncode, 0)
+        self.assertIn("--lyrics or --no-lyrics", options.stderr)
+
+    def test_render_check_draws_the_current_line(self):
+        path = self.write_lyrics(self.lyrics_document(), self.root / "explicit.json")
+        frames = {}
+        for name, extra in (("plain", ()), ("lyrics", ("--lyrics", str(path)))):
+            output = self.root / f"{name}.ppm"
+            result = self.invoke("--render-check", str(output), "--start", "1.2", *extra)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            frames[name] = output.read_bytes()
+        self.assertNotEqual(frames["plain"], frames["lyrics"])
+
+    def test_playback_finds_its_lyrics_and_survives_broken_ones(self):
+        report = str(self.root / "frames.json")
+        path = self.write_lyrics(self.lyrics_document())
+        result = self.invoke("--exit-after", "0.2", "--frame-report", report, interactive=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"Lyrics: 2 lines, offset 0 ms ({path})", result.stdout)
+        skipped = self.invoke("--exit-after", "0.2", "--frame-report", report, "--no-lyrics", interactive=True)
+        self.assertNotIn("Lyrics", skipped.stdout)
+        path.write_text("{not json")
+        broken = self.invoke("--exit-after", "0.2", "--frame-report", report, interactive=True)
+        self.assertEqual(broken.returncode, 0, broken.stderr)
+        self.assertIn("Playing without lyrics", broken.stderr)
 
 
 if __name__ == "__main__":

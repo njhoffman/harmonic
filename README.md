@@ -74,6 +74,8 @@ Description:
 Commands:
   analyze         Extract a recording's original-mix features into a new bundle
   catalog         Keep local recording identities and their verified bundles
+  lyrics          Import line-timed lyrics from LRC files and correct their
+                  timing
   sam             Prepare, validate, stitch and score SAM Audio separation jobs
   web             Build and serve the local web interface
   player          Play a bundle with feature graphs and optional projectM
@@ -224,6 +226,9 @@ Controls:
 | Cycle combined, preset, and graph views when a preset is loaded | V |
 | Adjust visual synchronization | Comma/period: -/+10 ms; Backspace: reset to 0 |
 | Save the offset for this output device | S |
+| Show/hide lyrics | L |
+| Move lyrics earlier/later by 100 ms | `[` / `]` |
+| Save the lyric offset for this recording | Shift+L |
 | Quit | Escape or close the window |
 
 Positive synchronization offset reads features and preset PCM ahead of the displayed audio time.
@@ -754,6 +759,50 @@ outputs remain supported. Source features are extracted **after** audio stitchin
 so internal chunk seams do not become new zero-padded analysis-window edges.
 Playback remains the original stereo mix; its final source readouts hold at the
 last source sample. Job inputs and benchmark WAVs are retained for review.
+
+## Lyrics from LRC files
+
+Line-timed lyrics come from local LRC files. They are kept outside the
+immutable bundles, one `harmonic.lyrics.v1` JSON file per recording, named by
+its source-file SHA-256 under `$XDG_DATA_HOME/harmonic/lyrics/` (default
+`~/.local/share/harmonic/lyrics/`; `HARMONIC_LYRICS_DIR` overrides it). Every
+bundle of that recording, mix or SAM, finds the same file.
+
+```sh
+.venv/bin/harmonic lyrics import data/analysis/billie-jean 'data/tracks/Michael Jackson - Billie Jean.lrc'
+.venv/bin/harmonic lyrics show data/analysis/billie-jean
+.venv/bin/harmonic lyrics offset data/analysis/billie-jean 250
+```
+
+`harmonic catalog import` also imports a `Track.lrc` found next to
+`Track.mp3`, unless the recording already has lyrics. A problem with that
+file is reported and never fails the catalog import.
+
+The import reads `[mm:ss.xx]` line timing:
+
+- Several timestamps on one line repeat it (choruses).
+- A timestamp with no text ends the line before it.
+- The `[offset:]` tag is applied the LRC way: `+N` shows the lyrics N ms sooner.
+- Word timing (`<mm:ss.xx>`) is dropped; word highlighting is later work.
+- The file must be UTF-8.
+- A line past the end of the recording refuses the import, since the LRC is
+  probably for another recording or edit. A `[length:]` more than 2 s off is a warning.
+
+The file keeps what the LRC said (`source`: its path, SHA-256 and tags;
+`lines`: start and end samples on the 48 kHz timebase) apart from your
+correction (`correction.offset_ms`: positive shows every line later). An
+existing file is replaced only with `--replace`, which drops the old
+correction.
+
+The player shows the current line and, dimmed, the next one, in place of the
+footer. A line's time is the audio clock plus the device offset, less the
+lyric correction. `[`/`]` adjust the correction while playing and Shift+L
+saves it, rewriting only `correction`. A missing lyrics file is silent; a
+broken one is reported and playback continues. `--lyrics FILE` shows another
+file and `--no-lyrics` skips the lookup. Check modes (`--inspect`,
+`--render-check`, `--compositor-check`) read only `--lyrics`, so saved lyrics
+never change their output. The 5x7 font is ASCII-only and uppercase, so other
+characters draw as `?` until the Unicode font lands (TODO.md).
 
 ## Bundle contract: schema versions 1-4
 

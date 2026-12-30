@@ -67,6 +67,8 @@ Reuse verified analysis or analyze a local recording.
 .nf
 harmonic catalog import AUDIO [switches]
 .fi
+.PP
+A Track.lrc beside the audio file is imported as its lyrics (harmonic lyrics) unless the recording already has lyrics.
 .TP
 \fIAUDIO\fR
 Local audio recording
@@ -118,6 +120,123 @@ Show every recording, its paths and its bundles
 .fi
 .RS 6
 The same as JSON
+.RE
+.SS harmonic lyrics
+Import line\-timed lyrics from LRC files and correct their timing.
+.PP
+.nf
+harmonic lyrics COMMAND [ARGUMENTS]
+.fi
+.PP
+Lyrics are kept outside the immutable bundles, one file per recording named by its source\-file SHA\-256, so every bundle of that recording finds them. The file keeps what the LRC said apart from your timing correction. harmonic catalog import picks up a Track.lrc next to Track.mp3 by itself.
+.PP
+.nf
+  harmonic lyrics import data/analysis/billie\-jean 'data/tracks/Michael Jackson \- Billie Jean.lrc'
+.fi
+.RS 6
+Import Billie Jean's lyrics
+.RE
+.PP
+.nf
+  harmonic lyrics show data/analysis/billie\-jean
+.fi
+.RS 6
+Print them with their start times
+.RE
+.PP
+.nf
+  harmonic lyrics offset data/analysis/billie\-jean 250
+.fi
+.RS 6
+Show every line 250 ms later
+.RE
+.SS harmonic lyrics import
+Import an LRC file as a recording's lyrics.
+.PP
+.nf
+harmonic lyrics import RECORDING LRC [switches]
+.fi
+.PP
+Reads [mm:ss.xx] line timing; several timestamps on a line repeat it, and a timestamp with no text ends the line before it. The [offset:] tag is applied and word timing is dropped. The file must be UTF\-8. A line past the end of the recording refuses the import; a [length:] more than 2 s off is a warning.
+.TP
+\fIRECORDING\fR
+An analysis bundle, its manifest.json, or the audio file
+.TP
+\fILRC\fR
+The LRC file
+.TP
+\fB\-\-replace\fR
+Import over existing lyrics, dropping their timing correction
+.TP
+\fB\-\-json\fR
+Write machine\-readable results to stdout
+.PP
+.nf
+  harmonic lyrics import data/analysis/billie\-jean 'data/tracks/Michael Jackson \- Billie Jean.lrc'
+.fi
+.RS 6
+Import Billie Jean's lyrics
+.RE
+.PP
+.nf
+  harmonic lyrics import 'data/tracks/Michael Jackson \- Billie Jean.mp3' ~/Downloads/billie\-jean.lrc \-\-replace
+.fi
+.RS 6
+Replace them with another LRC, found by the audio file
+.RE
+.SS harmonic lyrics show
+Print a recording's timed lyrics and where they came from.
+.PP
+.nf
+harmonic lyrics show RECORDING [switches]
+.fi
+.TP
+\fIRECORDING\fR
+An analysis bundle, its manifest.json, or the audio file
+.TP
+\fB\-\-json\fR
+Write the whole lyrics file to stdout
+.PP
+.nf
+  harmonic lyrics show data/analysis/billie\-jean
+.fi
+.RS 6
+Billie Jean's lines with their start times
+.RE
+.PP
+.nf
+  harmonic lyrics show data/analysis/billie\-jean \-\-json
+.fi
+.RS 6
+The lyrics file as JSON
+.RE
+.SS harmonic lyrics offset
+Set a recording's lyric timing correction.
+.PP
+.nf
+harmonic lyrics offset RECORDING MS
+.fi
+.PP
+Positive MS shows every line later, negative earlier; 0 clears it. The player sets the same value with [ and ] and saves it with Shift+L.
+.TP
+\fIRECORDING\fR
+An analysis bundle, its manifest.json, or the audio file
+.TP
+\fIMS\fR
+Milliseconds, within +/\-30000
+.PP
+.nf
+  harmonic lyrics offset data/analysis/billie\-jean 250
+.fi
+.RS 6
+Show the lines 250 ms later
+.RE
+.PP
+.nf
+  harmonic lyrics offset data/analysis/billie\-jean 0
+.fi
+.RS 6
+Clear the correction
 .RE
 .SS harmonic sam
 Prepare, validate, stitch and score SAM Audio separation jobs.
@@ -726,7 +845,7 @@ Play a bundle with feature graphs and optional projectM visuals.
 harmonic player BUNDLE [switches]
 .fi
 .PP
-Runs the native player, build/harmonic\-player (just build). Controls: Space play/pause; arrows seek 5 s (Shift: 30 s); Home restart; N absolute/normalized scale; R targets/residuals; G gated/raw sources; V preset/graphs view; comma/period offset \-/+10 ms; Backspace reset offset; S save the offset for this output device; click the track envelope to seek; Escape quit.
+Runs the native player, build/harmonic\-player (just build). Controls: Space play/pause; arrows seek 5 s (Shift: 30 s); Home restart; N absolute/normalized scale; R targets/residuals; G gated/raw sources; V preset/graphs view; comma/period offset \-/+10 ms; Backspace reset offset; S save the offset for this output device; L show/hide lyrics; [ and ] move lyrics \-/+100 ms; Shift+L save the lyric offset; click the track envelope to seek; Escape quit. Lyrics are found by the recording's hash (harmonic lyrics import); check modes use only \-\-lyrics.
 .TP
 \fIBUNDLE\fR
 Analysis bundle directory or its manifest.json
@@ -748,6 +867,12 @@ Source graphs show SAM targets or residuals (targets, residuals; default: target
 .TP
 \fB\-\-raw\-sources\fR
 Show ungated SAM streams where presence\-gated ones exist
+.TP
+\fB\-\-lyrics=FILE\fR
+A lyrics file to show instead of the recording's own
+.TP
+\fB\-\-no\-lyrics\fR
+Do not look for the recording's lyrics
 .TP
 \fB\-\-start=SECONDS\fR
 Start at a position in the recording
@@ -940,11 +1065,35 @@ Turn colors off
 \fBCLICOLOR_FORCE\fR
 Color help even when it is piped (1)
 .TP
+\fBHARMONIC_LYRICS_DIR\fR
+Where lyrics files live (default: $XDG_DATA_HOME/harmonic/lyrics)
+.TP
+\fBXDG_DATA_HOME\fR
+Lyrics files live in harmonic/lyrics under it (default: ~/.local/share)
+.TP
+\fBHARMONIC_LYRICS_DIR\fR
+Where lyrics files live (default: $XDG_DATA_HOME/harmonic/lyrics)
+.TP
+\fBXDG_DATA_HOME\fR
+Lyrics files live in harmonic/lyrics under it (default: ~/.local/share)
+.TP
+\fBHARMONIC_LYRICS_DIR\fR
+Where lyrics files live (default: $XDG_DATA_HOME/harmonic/lyrics)
+.TP
+\fBXDG_DATA_HOME\fR
+Lyrics files live in harmonic/lyrics under it (default: ~/.local/share)
+.TP
 \fBHARMONIC_PLAYER\fR
 The player binary (default: build/harmonic\-player in the checkout)
 .TP
 \fBXDG_CONFIG_HOME\fR
 Saved offsets live in harmonic/calibration.json under it
+.TP
+\fBHARMONIC_LYRICS_DIR\fR
+Where lyrics files live (default: $XDG_DATA_HOME/harmonic/lyrics)
+.TP
+\fBXDG_DATA_HOME\fR
+Lyrics files live in harmonic/lyrics under it (default: ~/.local/share)
 .SH EXAMPLES
 .PP
 .nf

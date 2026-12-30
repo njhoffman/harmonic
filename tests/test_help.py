@@ -14,7 +14,7 @@ import warnings
 
 from harmonic_analysis import cli_spec, helpfmt
 from harmonic_analysis.cli_spec import GLOBAL_SWITCHES, ROOT, TOPICS, build_parser, find
-from harmonic_analysis.command import main, player_arguments
+from harmonic_analysis.command import RUNNERS, main, player_arguments
 
 REPO = Path(__file__).resolve().parents[1]
 HARMONIC = [sys.executable, "-m", "harmonic_analysis.command"]
@@ -76,9 +76,11 @@ class SpecTests(unittest.TestCase):
         self.assertEqual(cli_spec.DEFAULT_OVERLAP_SECONDS, sam_chunks.DEFAULT_OVERLAP_SECONDS)
         self.assertEqual(cli_spec.TEXT_REVISION, sam_chunks.TEXT_REVISION)
         self.assertEqual(Path(cli_spec.DEFAULT_DATABASE), catalog.DEFAULT_DATABASE)
+        from harmonic_analysis import lyrics
+        self.assertIn(str(lyrics.MAX_CORRECTION_MS), cli_spec.find("lyrics offset").arguments[1].help)
 
     def test_parsers_provide_every_option_the_tools_read(self):
-        for tool, module in (("analyze", "cli"), ("catalog", "catalog"), ("sam", "sam_cli"), ("web", "web")):
+        for tool, module in RUNNERS.items():
             parser = build_parser(ROOT.child(tool))
             dests = {"command"} | {action.dest for action in parser._actions}
             for sub in parser._subparsers._group_actions if parser._subparsers else ():

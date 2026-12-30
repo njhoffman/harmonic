@@ -39,6 +39,19 @@ class CatalogTests(unittest.TestCase):
     def bundle(self):
         return analyze(self.audio, self.root / "existing bundle")
 
+    def test_sidecar_lyrics_are_imported_with_the_recording(self):
+        store = self.root / "lyrics"
+        self.audio.with_suffix(".lrc").write_text("[ti:Tone]\n[00:00.05]Only line\n")
+        with patch.dict(os.environ, {"HARMONIC_LYRICS_DIR": str(store)}):
+            result = import_track(self.audio, self.database, bundle=self.bundle())
+            again = import_track(self.audio, self.database)
+        self.assertEqual((result["lyrics"]["status"], result["lyrics"]["lines"]), ("imported", 1))
+        self.assertEqual(again["lyrics"]["status"], "kept")
+        saved = json.loads((store / f"{result['source_sha256']}.json").read_text())
+        manifest = json.loads(Path(result["manifest"]).read_text())
+        self.assertEqual(saved["recording"]["sample_count"], manifest["audio"]["sample_count"])
+        self.assertEqual(saved["lines"][0]["start_sample"], 2400)
+
     def test_import_reuses_verified_analysis_and_tracks_relocated_bytes(self):
         first = import_track(self.audio, self.database)
         self.assertEqual(first["status"], "analyzed")

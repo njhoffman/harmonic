@@ -14,6 +14,7 @@ import sys
 from .command import alias
 from .analysis import PIPELINE, SAMPLE_RATE, analyze, decode_audio, sha256_file
 from .bundle import read_bundle
+from .lyrics import import_sidecar
 from .terminal import Progress, colors_enabled
 
 APPLICATION_ID = 0x4841524D  # HARM; do not mistake another application's SQLite file for ours.
@@ -120,8 +121,10 @@ def import_track(audio: Path, database: Path = DEFAULT_DATABASE, *, bundle: Path
             connection.execute("""INSERT INTO analyses(manifest_path,source_sha256,cache_key,manifest_sha256)
                 VALUES(?,?,?,?) ON CONFLICT(manifest_path) DO NOTHING""",
                 (str(manifest_path), source_hash, CACHE_KEY, manifest_digest))
+    # A Track.lrc beside the audio becomes the recording's lyrics; a problem with it never fails the import.
+    lyrics = import_sidecar(audio, source_hash, manifest["audio"]["sample_count"])
     return {"status": state, "source_sha256": source_hash, "pcm_sha256": manifest["source"]["pcm_sha256"],
-            "audio": str(audio), "manifest": str(manifest_path), "database": str(database)}
+            "audio": str(audio), "manifest": str(manifest_path), "database": str(database), "lyrics": lyrics}
 
 
 def list_tracks(database: Path = DEFAULT_DATABASE) -> list[dict]:
@@ -151,6 +154,14 @@ def run(arguments: argparse.Namespace) -> int:
                 print(json.dumps(result, indent=2))
             else:
                 print(f"🟢 {result['status'].capitalize()} {result['source_sha256'][:12]} · {result['manifest']}")
+                lyrics = result["lyrics"]
+                if lyrics:
+                    marker = {"imported": "🟢", "kept": "🔵"}.get(lyrics["status"], "🟡")
+                    detail = (f"{lyrics['lines']} lines" if lyrics["status"] == "imported" else
+                              "already imported" if lyrics["status"] == "kept" else lyrics["message"])
+                    print(f"{marker} Lyrics from {Path(lyrics['lrc']).name}: {detail}")
+                    for warning in lyrics.get("warnings", []):
+                        print(f"🟡 {warning}")
                 print(shlex.join(["./build/harmonic-player", result["manifest"], "--audio", result["audio"]]))
         else:
             tracks = list_tracks(arguments.database)

@@ -61,6 +61,28 @@ struct Bundle : FeatureStream {
 
 Bundle load_bundle(const std::filesystem::path& path, const std::filesystem::path& audio_override = {});
 
+// Line-timed lyrics (harmonic.lyrics.v1), kept outside the bundle and named by the
+// recording's source SHA-256 under lyrics_directory(). The file's correction is the
+// owner's timing adjustment: positive shows every line later.
+inline constexpr double max_lyrics_offset_seconds = 30.0;
+struct LyricLine {
+    std::int64_t start_sample = 0, end_sample = 0;
+    std::string text;
+};
+struct Lyrics {
+    std::filesystem::path path;
+    std::string source_sha256;
+    std::vector<LyricLine> lines;
+    double offset_ms = 0;
+    // The line showing at a lyric time (nullptr between lines), and the next one to start.
+    const LyricLine* at(double seconds) const;
+    const LyricLine* after(double seconds) const;
+};
+std::filesystem::path lyrics_directory();
+Lyrics load_lyrics(const std::filesystem::path& path, const std::string& source_sha256, std::int64_t sample_count);
+// Writes only the correction; the imported lines and their provenance are kept.
+void save_lyrics_offset(const Lyrics& lyrics, double offset_ms);
+
 // Owns a single SDL audio stream. All source cursors are on the decoded 48 kHz
 // timeline. SDL's stream lock serializes the callback and transport operations.
 class Transport {
@@ -108,6 +130,12 @@ public:
     void set_raw_sources(bool value) { raw_ = value; }
     // Shown after the offset readout: where the current offset came from.
     void set_offset_label(std::string value) { offset_label_ = std::move(value); }
+    // Lyrics drawn in the footer; nullptr hides them. Offset in seconds; label as for the feature offset.
+    void set_lyrics(const Lyrics* lyrics, double offset, std::string label) {
+        lyrics_ = lyrics;
+        lyrics_offset_ = offset;
+        lyrics_label_ = std::move(label);
+    }
     enum class View { graphs, combined, preset };
     void draw(const Bundle& bundle, double seconds, bool paused, double offset, bool relative,
               View view = View::graphs);
@@ -127,6 +155,9 @@ private:
     bool residuals_ = false;
     bool raw_ = false;
     std::string offset_label_;
+    const Lyrics* lyrics_ = nullptr;
+    double lyrics_offset_ = 0;
+    std::string lyrics_label_;
     std::vector<Vertex> vertices_;
 };
 

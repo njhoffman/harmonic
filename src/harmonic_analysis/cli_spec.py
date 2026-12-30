@@ -108,6 +108,11 @@ BUNDLE = "data/analysis/billie-jean"
 PRESET = "~/ghq/github.com/projectM-visualizer/presets-cream-of-the-crop/Waveform/Spectrum/'Jc - Flow with the Go.milk'"
 SONG_PLAN = "data/sam-jobs/billie-jean-song-v0.12.0/plan.json"
 SONG_RESULT = "data/sam-results/billie-jean-song-v0.12.0"
+LRC = "'data/tracks/Michael Jackson - Billie Jean.lrc'"
+LYRICS_FILES = (("~/.local/share/harmonic/lyrics/SHA256.json",
+                 "One recording's lyrics, named by its source-file SHA-256"),)
+LYRICS_ENVIRONMENT = (("HARMONIC_LYRICS_DIR", "Where lyrics files live (default: $XDG_DATA_HOME/harmonic/lyrics)"),
+                      ("XDG_DATA_HOME", "Lyrics files live in harmonic/lyrics under it (default: ~/.local/share)"))
 
 HELP = Switch("--help", "Show help (also harmonic help COMMAND)", short="-h")
 VERSION = Switch("--version", "Print the version", short="-v")
@@ -153,6 +158,8 @@ CATALOG = Command(
                                  type="path", complete="dir"),
                           Switch("--json", "Write machine-readable results to stdout"),
                           _database()),
+                description="A Track.lrc beside the audio file is imported as its lyrics (harmonic "
+                            "lyrics) unless the recording already has lyrics.",
                 examples=((f"harmonic catalog import {TRACK} --bundle={BUNDLE}",
                            "Register the existing Billie Jean bundle without analyzing again"),
                           (f"harmonic catalog import {TRACK} --json", "Import, analyzing if needed, and print JSON"))),
@@ -343,6 +350,49 @@ SAM = Command(
     see_also=("harmonic player", "workers/sam_audio/README.md"),
 )
 
+_RECORDING = Arg("RECORDING", "An analysis bundle, its manifest.json, or the audio file", type="path",
+                 complete="file")
+
+LYRICS = Command(
+    "lyrics", "Import line-timed lyrics from LRC files and correct their timing",
+    description="Lyrics are kept outside the immutable bundles, one file per recording named by its "
+                "source-file SHA-256, so every bundle of that recording finds them. The file keeps what "
+                "the LRC said apart from your timing correction. harmonic catalog import picks up a "
+                "Track.lrc next to Track.mp3 by itself.",
+    commands=(
+        Command("import", "Import an LRC file as a recording's lyrics",
+                description="Reads [mm:ss.xx] line timing; several timestamps on a line repeat it, and a "
+                            "timestamp with no text ends the line before it. The [offset:] tag is applied "
+                            "and word timing is dropped. The file must be UTF-8. A line past the end of the "
+                            "recording refuses the import; a [length:] more than 2 s off is a warning.",
+                arguments=(_RECORDING, Arg("LRC", "The LRC file", type="path", complete="file")),
+                switches=(Switch("--replace", "Import over existing lyrics, dropping their timing correction"),
+                          Switch("--json", "Write machine-readable results to stdout")),
+                environment=LYRICS_ENVIRONMENT, files=LYRICS_FILES,
+                examples=((f"harmonic lyrics import {BUNDLE} {LRC}", "Import Billie Jean's lyrics"),
+                          (f"harmonic lyrics import {TRACK} ~/Downloads/billie-jean.lrc --replace",
+                           "Replace them with another LRC, found by the audio file"))),
+        Command("show", "Print a recording's timed lyrics and where they came from",
+                arguments=(_RECORDING,),
+                switches=(Switch("--json", "Write the whole lyrics file to stdout"),),
+                environment=LYRICS_ENVIRONMENT, files=LYRICS_FILES,
+                examples=((f"harmonic lyrics show {BUNDLE}", "Billie Jean's lines with their start times"),
+                          (f"harmonic lyrics show {BUNDLE} --json", "The lyrics file as JSON"))),
+        Command("offset", "Set a recording's lyric timing correction",
+                usage=("harmonic lyrics offset RECORDING MS",),
+                description="Positive MS shows every line later, negative earlier; 0 clears it. The player "
+                            "sets the same value with [ and ] and saves it with Shift+L.",
+                arguments=(_RECORDING, Arg("MS", "Milliseconds, within +/-30000", type="float")),
+                environment=LYRICS_ENVIRONMENT, files=LYRICS_FILES,
+                examples=((f"harmonic lyrics offset {BUNDLE} 250", "Show the lines 250 ms later"),
+                          (f"harmonic lyrics offset {BUNDLE} 0", "Clear the correction"))),
+    ),
+    examples=((f"harmonic lyrics import {BUNDLE} {LRC}", "Import Billie Jean's lyrics"),
+              (f"harmonic lyrics show {BUNDLE}", "Print them with their start times"),
+              (f"harmonic lyrics offset {BUNDLE} 250", "Show every line 250 ms later")),
+    see_also=("harmonic player", "harmonic catalog import"),
+)
+
 WEB = Command(
     "web", "Build and serve the local web interface",
     commands=(
@@ -378,7 +428,9 @@ PLAYER = Command(
     description="Runs the native player, build/harmonic-player (just build). Controls: Space play/pause; "
                 "arrows seek 5 s (Shift: 30 s); Home restart; N absolute/normalized scale; R targets/residuals; "
                 "G gated/raw sources; V preset/graphs view; comma/period offset -/+10 ms; Backspace reset offset; "
-                "S save the offset for this output device; click the track envelope to seek; Escape quit.",
+                "S save the offset for this output device; L show/hide lyrics; [ and ] move lyrics -/+100 ms; "
+                "Shift+L save the lyric offset; click the track envelope to seek; Escape quit. Lyrics are "
+                "found by the recording's hash (harmonic lyrics import); check modes use only --lyrics.",
     arguments=(Arg("BUNDLE", "Analysis bundle directory or its manifest.json", type="path", complete="file"),),
     switches=(
         Switch("--audio", "Relocated original audio; its checksum must match", value="PATH", type="path",
@@ -391,6 +443,9 @@ PLAYER = Command(
         Switch("--sources", "Source graphs show SAM targets or residuals", value="MODE",
                choices=("targets", "residuals"), shown_default="targets"),
         Switch("--raw-sources", "Show ungated SAM streams where presence-gated ones exist"),
+        Switch("--lyrics", "A lyrics file to show instead of the recording's own", value="FILE", type="path",
+               complete="file"),
+        Switch("--no-lyrics", "Do not look for the recording's lyrics"),
         Switch("--start", "Start at a position in the recording", value="SECONDS", type="float"),
         Switch("--offset-ms", "Feature timing offset; positive reads ahead (overrides a saved one)", value="MS",
                type="float"),
@@ -411,13 +466,14 @@ PLAYER = Command(
         Switch("--seek-every", "Scripted seeks during a frame report", value="SECONDS", type="float"),
     ),
     environment=(("HARMONIC_PLAYER", "The player binary (default: build/harmonic-player in the checkout)"),
-                 ("XDG_CONFIG_HOME", "Saved offsets live in harmonic/calibration.json under it")),
+                 ("XDG_CONFIG_HOME", "Saved offsets live in harmonic/calibration.json under it"),
+                 *LYRICS_ENVIRONMENT),
     examples=((f"harmonic player {BUNDLE}", "Play Billie Jean with its feature graphs"),
               (f"harmonic player {BUNDLE} --preset {PRESET}", "Play with a MilkDrop preset behind the graphs"),
               ("harmonic player data/analysis/billie-jean-sources-v0.11.0 --sources=residuals",
                "Show what remained after each SAM prompt"),
               (f"harmonic player {BUNDLE} --inspect", "Validate the bundle without opening a window")),
-    see_also=("harmonic analyze", "harmonic sam features"),
+    see_also=("harmonic analyze", "harmonic sam features", "harmonic lyrics"),
 )
 
 HELP_COMMAND = Command(
@@ -450,7 +506,7 @@ ROOT = Command(
     usage=("harmonic COMMAND [switches] [ARGUMENTS]",),
     description="Analyze a local recording into a sample-aligned feature bundle, separate it with SAM Audio "
                 "on a GPU host, and play it back with graphs and projectM presets.",
-    commands=(ANALYZE, CATALOG, SAM, WEB, PLAYER, HELP_COMMAND, COMPLETION, MANPAGE),
+    commands=(ANALYZE, CATALOG, LYRICS, SAM, WEB, PLAYER, HELP_COMMAND, COMPLETION, MANPAGE),
     switches=GLOBAL_SWITCHES,
     environment=(("NO_COLOR", "Turn colors off"),
                  ("CLICOLOR_FORCE", "Color help even when it is piped (1)")),

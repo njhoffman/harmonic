@@ -10,9 +10,9 @@
 
 namespace {
 struct Options {
-    std::filesystem::path manifest, audio, render_check, preset, compositor_check, frame_report;
+    std::filesystem::path manifest, audio, render_check, preset, compositor_check, frame_report, lyrics;
     std::vector<std::string> textures;
-    bool help = false, version = false, inspect = false, audio_check = false;
+    bool help = false, version = false, inspect = false, audio_check = false, no_lyrics = false;
     bool explicit_view = false, residuals = false, raw_sources = false, fullscreen = false, explicit_offset = false, save_offset = false;
     int width = 1280, height = 720;
     harmonic::Renderer::View view = harmonic::Renderer::View::graphs;
@@ -40,6 +40,8 @@ void usage() {
         "  --view MODE           combined, preset, or graphs (default: combined with preset)\n"
         "  --sources MODE        Show SAM targets (default) or residuals in source graphs\n"
         "  --raw-sources         Show ungated SAM streams where presence-gated ones exist\n"
+        "  --lyrics FILE         A lyrics file to show instead of the recording's own\n"
+        "  --no-lyrics           Do not look for the recording's lyrics\n"
         "  --start SECONDS       Start at a position in the recording\n"
         "  --offset-ms NUMBER    Feature timing offset; positive reads ahead (overrides a saved offset)\n"
         "  --save-offset         Save --offset-ms for the current output device and exit\n"
@@ -55,8 +57,11 @@ void usage() {
         "  --seek-every SECONDS  Scripted seeks during a frame report\n"
         "\nControls: Space play/pause; arrows seek 5s (Shift: 30s); Home restart;\n"
         "N absolute/normalized scale; R targets/residuals; G gated/raw sources; V preset/graphs view; comma/period offset -/+10ms;\n"
-        "Backspace reset offset; S save offset for this output device; click the track envelope to seek;\n"
-        "Escape quit. Saved offsets live in $XDG_CONFIG_HOME/harmonic/calibration.json.\n"
+        "Backspace reset offset; S save offset for this output device; L show/hide lyrics;\n"
+        "[/] lyrics -/+100ms; Shift+L save the lyric offset; click the track envelope to seek;\n"
+        "Escape quit. Saved offsets live in $XDG_CONFIG_HOME/harmonic/calibration.json; lyrics\n"
+        "(harmonic lyrics import) in $XDG_DATA_HOME/harmonic/lyrics, or $HARMONIC_LYRICS_DIR.\n"
+        "Check modes show lyrics only from --lyrics.\n"
         "\nprojectM playback: " << (harmonic::projectm_playback_available() ? "enabled" : "disabled") << '\n';
 }
 double numeric(const std::string& value) {
@@ -92,6 +97,8 @@ Options parse(int argc, char** argv) {
             options.residuals = mode == "residuals";
         }
         else if (argument == "--raw-sources") options.raw_sources = true;
+        else if (argument == "--lyrics") options.lyrics = value();
+        else if (argument == "--no-lyrics") options.no_lyrics = true;
         else if (argument == "--start") options.start = numeric(value());
         else if (argument == "--offset-ms") {
             options.offset_ms = numeric(value());
@@ -131,6 +138,7 @@ Options parse(int argc, char** argv) {
     if (options.manifest.empty()) throw std::runtime_error("Specify an analysis bundle or manifest");
     if (static_cast<int>(options.inspect) + options.audio_check + !options.render_check.empty() + !options.compositor_check.empty() > 1)
         throw std::runtime_error("Choose only one check mode");
+    if (options.no_lyrics && !options.lyrics.empty()) throw std::runtime_error("Choose --lyrics or --no-lyrics");
     if (options.start < 0 || options.exit_after < 0) throw std::runtime_error("Start and exit-after must be nonnegative");
     if (options.preset.empty() && (!options.textures.empty() || !options.compositor_check.empty() ||
                                   options.view != harmonic::Renderer::View::graphs))
@@ -225,6 +233,26 @@ int main(int argc, char** argv) {
             throw std::runtime_error("Decoded PCM differs from the analyzer; regenerate with this FFmpeg version");
         std::cout << "🟢 Validated " << bundle.duration() << "s, " << bundle.rms.size() << " feature frames, "
                   << bundle.bands << " bands; source, artifact, and decoded PCM checksums match.\n";
+        // An explicit --lyrics must load. The recording's own lyrics are optional: a missing
+        // file is silent and a broken one a warning, so lyrics never stop playback. Check modes
+        // read only --lyrics, so a saved lyrics file cannot change their output.
+        const bool check_mode = options.inspect || options.audio_check || !options.render_check.empty() ||
+                                !options.compositor_check.empty();
+        const auto source_sha256 = bundle.manifest["source"]["sha256"].asString();
+        std::optional<harmonic::Lyrics> lyrics;
+        if (!options.lyrics.empty()) {
+            lyrics = harmonic::load_lyrics(options.lyrics, source_sha256, bundle.sample_count);
+        } else if (!options.no_lyrics && !check_mode && !options.save_offset) {
+            try {
+                const auto path = harmonic::lyrics_directory() / (source_sha256 + ".json");
+                if (std::filesystem::exists(path)) lyrics = harmonic::load_lyrics(path, source_sha256, bundle.sample_count);
+            } catch (const std::exception& error) {
+                std::cerr << "🟡 Playing without lyrics: " << error.what() << '\n';
+            }
+        }
+        if (lyrics)
+            std::cout << "🟢 Lyrics: " << lyrics->lines.size() << " lines, offset " << lyrics->offset_ms << " ms ("
+                      << lyrics->path.string() << ")\n";
         if (options.inspect) {
             if (!bundle.sources.empty()) {
                 Json::Value diagnostics;
@@ -262,6 +290,7 @@ int main(int argc, char** argv) {
         struct QuitSDL { ~QuitSDL() { SDL_Quit(); } } quit;
         if (video_check) {
             harmonic::Renderer renderer(1280, 720, true);
+            if (lyrics) renderer.set_lyrics(&*lyrics, lyrics->offset_ms / 1000, "");
             renderer.set_residuals(options.residuals);
             renderer.set_raw_sources(options.raw_sources);
             std::unique_ptr<harmonic::PresetRenderer> preset;
@@ -339,6 +368,28 @@ int main(int argc, char** argv) {
             else renderer.set_offset_label("");
         };
         update_offset_label();
+        bool show_lyrics = true;
+        double lyrics_offset = lyrics ? lyrics->offset_ms / 1000 : 0;
+        auto update_lyrics = [&] {
+            if (!lyrics || !show_lyrics) { renderer.set_lyrics(nullptr, 0, ""); return; }
+            renderer.set_lyrics(&*lyrics, lyrics_offset, same_ms(lyrics_offset * 1000, lyrics->offset_ms) ? "" : "UNSAVED");
+        };
+        update_lyrics();
+        auto set_lyrics_offset = [&](double seconds) {
+            lyrics_offset = std::clamp(seconds, -harmonic::max_lyrics_offset_seconds, harmonic::max_lyrics_offset_seconds);
+            update_lyrics();
+        };
+        auto save_lyrics_offset = [&] {
+            if (!lyrics) return;
+            try {
+                harmonic::save_lyrics_offset(*lyrics, lyrics_offset * 1000);
+                lyrics->offset_ms = std::round(lyrics_offset * 10000) / 10;
+                update_lyrics();
+                std::cout << "🟢 Saved lyric offset " << lyrics->offset_ms << " ms in " << lyrics->path.string() << '\n';
+            } catch (const std::exception& error) {
+                std::cerr << "🔴 Lyric offset not saved: " << error.what() << '\n';
+            }
+        };
         auto view = options.view;
         auto prepare_preset = [&](double position) {
             if (preset && view != harmonic::Renderer::View::graphs) {
@@ -429,6 +480,12 @@ int main(int argc, char** argv) {
                     case SDLK_PERIOD: set_offset(std::min(harmonic::max_offset_seconds, offset + 0.01)); break;
                     case SDLK_S: save_offset(); break;
                     case SDLK_BACKSPACE: set_offset(0); break;
+                    case SDLK_L:
+                        if (event.key.mod & SDL_KMOD_SHIFT) save_lyrics_offset();
+                        else { show_lyrics = !show_lyrics; update_lyrics(); }
+                        break;
+                    case SDLK_LEFTBRACKET: set_lyrics_offset(lyrics_offset - 0.1); break;
+                    case SDLK_RIGHTBRACKET: set_lyrics_offset(lyrics_offset + 0.1); break;
                     default: break;
                     }
                 }

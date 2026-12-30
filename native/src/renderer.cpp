@@ -141,8 +141,26 @@ void Renderer::rect(float x, float y, float w, float h, float r, float g, float 
     });
 }
 
+// UTF-8 continuation bytes belong to the character before them: each character is one cell,
+// and one the ASCII font lacks draws as '?'.
+static std::size_t glyph_count(const std::string& value) {
+    return static_cast<std::size_t>(std::count_if(value.begin(), value.end(),
+        [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
+}
+
+static std::string fit_glyphs(const std::string& value, std::size_t limit) {
+    if (glyph_count(value) <= limit) return value;
+    std::size_t kept = 0, end = 0;
+    const std::size_t room = limit > 3 ? limit - 3 : 0;
+    for (; end < value.size(); ++end)
+        if ((static_cast<unsigned char>(value[end]) & 0xC0) != 0x80 && kept++ == room) break;
+    return value.substr(0, end) + "...";
+}
+
 void Renderer::text(float x, float y, const std::string& value, float scale, float r, float g, float b) {
-    for (unsigned char character : value) {
+    for (unsigned char byte : value) {
+        if ((byte & 0xC0) == 0x80) continue;
+        const char character = byte < 0x80 ? static_cast<char>(byte) : '?';
         if (character != ' ') {
             const auto found = font.find(static_cast<char>(std::toupper(character)));
             const auto& rows = found == font.end() ? font.at('?') : found->second;
@@ -188,7 +206,7 @@ void Renderer::draw(const Bundle& bundle, double seconds, bool paused, double of
         (view == View::combined ? "/ PROJECTM + GRAPHS" : "/ PROJECTM"), 1.5f, 0.43f, 0.56f, 0.65f);
     std::string title = bundle.audio_path.stem().string();
     const auto max_title = static_cast<std::size_t>((span - 240) / 12);
-    if (title.size() > max_title) title = title.substr(0, max_title - 3) + "...";
+    title = fit_glyphs(title, max_title);
     text(left, 69, title, 2, 0.85f, 0.9f, 0.94f);
     text(width - 240, 70, time_text(seconds) + " / " + time_text(bundle.duration()), 2, 0.25f, 0.88f, 0.75f);
     const double feature_time = std::clamp(seconds + offset, 0.0, static_cast<double>(bundle.sample_count - 1) / sample_rate);
@@ -351,9 +369,23 @@ void Renderer::draw(const Bundle& bundle, double seconds, bool paused, double of
     text(left + 284, 637, relative ? "NORMALIZED" : "ABSOLUTE", 2, 0.65f, 0.77f, 0.83f);
     text(left + 492, 629, "SPACE PLAY/PAUSE   ARROWS SEEK", 1.3f, 0.43f, 0.56f, 0.65f);
     text(left + 492, 648, "N SCALE   ,/. OFFSET   HOME RESTART", 1.3f, 0.43f, 0.56f, 0.65f);
-    text(left, 690, view == View::graphs ? "ORIGINAL MIX / 48 KHZ STEREO / 64 LOG BANDS / 50 FRAMES PER SECOND" :
-        (view == View::combined ? "ORIGINAL MIX / PROJECTM + GRAPHS / V CHANGE VIEW" :
-                                 "ORIGINAL MIX / PROJECTM / V CHANGE VIEW"), 1.3f, 0.3f, 0.43f, 0.52f);
+    if (lyrics_) {
+        // Lyric time: the displayed audio time plus the output offset, less the lyric correction.
+        const double lyric_time = seconds + offset - lyrics_offset_;
+        const auto* line = lyrics_->at(lyric_time);
+        const auto* next = lyrics_->after(lyric_time);
+        if (line) text(left, 674, fit_glyphs(line->text, static_cast<std::size_t>(span / 12)), 2, 0.93f, 0.95f, 0.97f);
+        if (next) text(left, 700, fit_glyphs(next->text, static_cast<std::size_t>((span - 300) / 7.8f)), 1.3f,
+                       0.43f, 0.56f, 0.65f);
+        if (std::abs(lyrics_offset_) >= 0.0005 || !lyrics_label_.empty())
+            text(width - left - 270, 700, "LYRICS " + std::string(lyrics_offset_ > 0 ? "+" : "") +
+                 number(lyrics_offset_ * 1000, 0) + " MS" + (lyrics_label_.empty() ? "" : " " + lyrics_label_),
+                 1.3f, 0.51f, 0.65f, 0.73f);
+    } else {
+        text(left, 690, view == View::graphs ? "ORIGINAL MIX / 48 KHZ STEREO / 64 LOG BANDS / 50 FRAMES PER SECOND" :
+            (view == View::combined ? "ORIGINAL MIX / PROJECTM + GRAPHS / V CHANGE VIEW" :
+                                     "ORIGINAL MIX / PROJECTM / V CHANGE VIEW"), 1.3f, 0.3f, 0.43f, 0.52f);
+    }
     glUseProgram(program_);
     glUniform2f(resolution_, width, height);
     glBindVertexArray(vao_);

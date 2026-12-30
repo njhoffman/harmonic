@@ -5,6 +5,30 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-29
+
+### Added
+
+- `harmonic lyrics import|show|offset`: line-timed lyrics from local LRC files. Lyrics are
+  stored outside the immutable bundles as one `harmonic.lyrics.v1` file per recording, named
+  by its source-file SHA-256 under `$XDG_DATA_HOME/harmonic/lyrics/` (`HARMONIC_LYRICS_DIR`
+  overrides it), so every bundle of the recording finds them. The file keeps the LRC's path,
+  checksum, tags and lines apart from your timing correction. Repeated timestamps, blank
+  timestamps that end a line, and the `[offset:]` tag are handled. An LRC with a line past
+  the end of the recording is refused; a `[length:]` more than 2 s off is a warning.
+- `harmonic catalog import` imports a `Track.lrc` beside `Track.mp3` as the recording's
+  lyrics. A problem with it is reported without failing the import.
+- The player shows the current lyric line and the next one in its footer. L hides them,
+  `[`/`]` move them 100 ms, and Shift+L saves the correction to the lyrics file.
+  `--lyrics FILE` shows another file and `--no-lyrics` skips the lookup. Missing lyrics are
+  silent and broken ones a warning: lyrics never stop playback. Check modes read only
+  `--lyrics`.
+
+### Changed
+
+- The player's text counts UTF-8 characters: a character the ASCII font lacks draws as one
+  `?` instead of one per byte, and long titles are cut at a character boundary.
+
 ## [0.31.0] - 2026-12-12
 
 ### Added
@@ -1146,7 +1170,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.32.0...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1224,3 +1248,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.30.1]: https://github.com/njhoffman/harmonic/tree/v0.30.1
 [0.30.2]: https://github.com/njhoffman/harmonic/tree/v0.30.2
 [0.31.0]: https://github.com/njhoffman/harmonic/tree/v0.31.0
+[0.32.0]: https://github.com/njhoffman/harmonic/tree/v0.32.0
