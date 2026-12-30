@@ -423,6 +423,24 @@ WEB = Command(
               ("harmonic web serve", "Serve on http://127.0.0.1:8888/")),
 )
 
+PLAY = Command(
+    "play", "Find a recording in the catalog and play it",
+    usage=("harmonic play [QUERY ...] [switches] [-- PLAYER SWITCHES]",),
+    description="Matches every QUERY word, case ignored, against the artist, title and album tags and "
+                "the file names of the recordings in the catalog. One match plays; several open fzf on a "
+                "terminal, or are listed (exit 2) elsewhere. The newest bundle that exists is played with "
+                "the first known audio path that exists; the player checks that the audio still matches "
+                "the bundle. Words after -- go to the player (harmonic player --help).",
+    arguments=(Arg("QUERY", "Words to match; none matches every recording", many=True, optional=True),),
+    switches=(Switch("--dry-run", "Print the player command instead of running it", short="-n"),
+              _database()),
+    examples=(("harmonic play billie jean", "Play Billie Jean from the catalog"),
+              ("harmonic play", "Pick any catalog recording with fzf"),
+              (f"harmonic play billie -- --preset {PRESET}", "Play it with a MilkDrop preset"),
+              ("harmonic play billie -n", "Show the player command without playing")),
+    see_also=("harmonic catalog", "harmonic player", "harmonic lyrics"),
+)
+
 PLAYER = Command(
     "player", "Play a bundle with feature graphs and optional projectM visuals",
     description="Runs the native player, build/harmonic-player (just build). Controls: Space play/pause; "
@@ -506,12 +524,12 @@ ROOT = Command(
     usage=("harmonic COMMAND [switches] [ARGUMENTS]",),
     description="Analyze a local recording into a sample-aligned feature bundle, separate it with SAM Audio "
                 "on a GPU host, and play it back with graphs and projectM presets.",
-    commands=(ANALYZE, CATALOG, LYRICS, SAM, WEB, PLAYER, HELP_COMMAND, COMPLETION, MANPAGE),
+    commands=(ANALYZE, CATALOG, PLAY, LYRICS, SAM, WEB, PLAYER, HELP_COMMAND, COMPLETION, MANPAGE),
     switches=GLOBAL_SWITCHES,
     environment=(("NO_COLOR", "Turn colors off"),
                  ("CLICOLOR_FORCE", "Color help even when it is piped (1)")),
     examples=((f"harmonic analyze {TRACK} --output=data/analysis/billie-jean-new", "Analyze a recording"),
-              (f"harmonic player {BUNDLE}", "Play it with its feature graphs"),
+              ("harmonic play billie jean", "Play a catalog recording with its feature graphs"),
               ("harmonic catalog list", "Show the recordings in the local catalog"),
               ("harmonic web serve", "Serve the web interface on http://127.0.0.1:8888/")),
 )
@@ -657,7 +675,9 @@ def build_parser(command: Command, inherited: frozenset[str] = frozenset()):
         for argument in command.arguments:
             options = {"type": types[argument.type], "metavar": argument.name}
             if argument.many:
-                options["nargs"] = "+"
+                options["nargs"] = "*" if argument.optional else "+"
+            elif argument.optional:
+                options["nargs"] = "?"
             if argument.choices:
                 options["choices"] = argument.choices
             parser.add_argument(argument.target, **options)

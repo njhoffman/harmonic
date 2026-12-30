@@ -74,6 +74,7 @@ Description:
 Commands:
   analyze         Extract a recording's original-mix features into a new bundle
   catalog         Keep local recording identities and their verified bundles
+  play            Find a recording in the catalog and play it
   lyrics          Import line-timed lyrics from LRC files and correct their
                   timing
   sam             Prepare, validate, stitch and score SAM Audio separation jobs
@@ -95,8 +96,8 @@ Environment:
 Examples:
   harmonic analyze 'data/tracks/Michael Jackson - Billie Jean.mp3' --output=data/analysis/billie-jean-new
       Analyze a recording
-  harmonic player data/analysis/billie-jean
-      Play it with its feature graphs
+  harmonic play billie jean
+      Play a catalog recording with its feature graphs
   harmonic catalog list
       Show the recordings in the local catalog
   harmonic web serve
@@ -299,6 +300,24 @@ Direct commands offer another database, existing-bundle registration, and JSON:
 .venv/bin/harmonic-catalog -h
 .venv/bin/harmonic-catalog -v
 ```
+
+Play a catalog recording by name:
+
+```sh
+.venv/bin/harmonic play billie jean
+.venv/bin/harmonic play billie -- --preset FILE --start 30
+.venv/bin/harmonic play billie -n
+```
+
+`harmonic play` matches every word, case ignored, against the artist, title and
+album tags and the file names of the catalog's recordings. One match plays.
+Several open fzf on a terminal; elsewhere they are listed and the command exits 2.
+It plays the newest registered bundle that still exists with the first known
+audio path that still exists, and the player checks that the audio matches the
+bundle before playing. Words after `--` go to the player; `-n` prints the
+player command instead of running it. Only the catalog is read, so matching is
+instant; SAM bundles are not in the catalog yet and are played with
+`harmonic player` directly.
 
 The CLI is also available as `.venv/bin/python -m harmonic_analysis.catalog`.
 Place `--database` before the subcommand. JSON results go to stdout and progress

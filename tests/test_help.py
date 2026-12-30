@@ -86,6 +86,7 @@ class SpecTests(unittest.TestCase):
             for sub in parser._subparsers._group_actions if parser._subparsers else ():
                 for child in sub.choices.values():
                     dests |= {action.dest for action in child._actions}
+            dests |= {"player_arguments"} if tool == "play" else set()  # set by command.main from words after --
             source = (REPO / "src/harmonic_analysis" / f"{module}.py").read_text()
             run_body = source[source.index("def run("):]
             with self.subTest(tool):

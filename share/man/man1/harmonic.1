@@ -121,6 +121,51 @@ Show every recording, its paths and its bundles
 .RS 6
 The same as JSON
 .RE
+.SS harmonic play
+Find a recording in the catalog and play it.
+.PP
+.nf
+harmonic play [QUERY ...] [switches] [\-\- PLAYER SWITCHES]
+.fi
+.PP
+Matches every QUERY word, case ignored, against the artist, title and album tags and the file names of the recordings in the catalog. One match plays; several open fzf on a terminal, or are listed (exit 2) elsewhere. The newest bundle that exists is played with the first known audio path that exists; the player checks that the audio still matches the bundle. Words after \-\- go to the player (harmonic player \-\-help).
+.TP
+\fIQUERY ...\fR
+Words to match; none matches every recording
+.TP
+\fB\-n, \-\-dry\-run\fR
+Print the player command instead of running it
+.TP
+\fB\-\-database=FILE\fR
+SQLite catalog (default: data/library/catalog.sqlite3)
+.PP
+.nf
+  harmonic play billie jean
+.fi
+.RS 6
+Play Billie Jean from the catalog
+.RE
+.PP
+.nf
+  harmonic play
+.fi
+.RS 6
+Pick any catalog recording with fzf
+.RE
+.PP
+.nf
+  harmonic play billie \-\- \-\-preset ~/ghq/github.com/projectM\-visualizer/presets\-cream\-of\-the\-crop/Waveform/Spectrum/'Jc \- Flow with the Go.milk'
+.fi
+.RS 6
+Play it with a MilkDrop preset
+.RE
+.PP
+.nf
+  harmonic play billie \-n
+.fi
+.RS 6
+Show the player command without playing
+.RE
 .SS harmonic lyrics
 Import line\-timed lyrics from LRC files and correct their timing.
 .PP
@@ -1104,10 +1149,10 @@ Analyze a recording
 .RE
 .PP
 .nf
-  harmonic player data/analysis/billie\-jean
+  harmonic play billie jean
 .fi
 .RS 6
-Play it with its feature graphs
+Play a catalog recording with its feature graphs
 .RE
 .PP
 .nf

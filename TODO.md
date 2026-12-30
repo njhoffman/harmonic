@@ -595,9 +595,21 @@ Local evidence is ignored by Git. See the
   keep inferred context distinct from measured activity and user overrides.
 - [ ] **Add a small scene controller and palette mappings** (p2) [feature] (added 2026-10-22)
   Start with restrained transitions using existing mix/source features.
-- [ ] **Connect catalog selection to playback** (p2) [feature] (added 2026-10-22)
+- [x] **Connect catalog selection to playback** (p2) [feature] (added 2026-10-22) (done 2026-12-29 21:25)
   Select a registered bundle/location and add playlist navigation while retaining
   checksum validation. SAM catalog support depends on complete provenance keys.
+  **Plan (owner, 2026-12-29):** step 1 is `harmonic play [QUERY...]`: match
+  catalog recordings by tags and file names (fzf when several match on a
+  terminal), pick the newest existing bundle and an existing audio path, and
+  start the player, which still checks the checksums. Playlist navigation in
+  the player is step 2.
+  **Done (v0.34.0):** step 1 as planned (`harmonic play`); step 2 is its own
+  item below.
+- [ ] **Playlist navigation in the player** (p2) [feature] (added 2026-12-29)
+  `harmonic play QUERY` plays one recording. Let a query that matches several
+  (or a saved list) play them in turn: the player loads the next bundle at the
+  end of a recording, with keys for next and previous, verifying each bundle
+  and its audio as it loads, and its lyrics found by hash as now.
 - [ ] **Make todo-fzf clipboard shortcuts portable** (p2) [bug] (added 2026-10-22)
   Verify Ctrl-Y/Alt-Y with `~/.shell/scripts/clip/pushclip.sh` here and provide a
   supported fallback elsewhere. Interactive prompt pasting awaits owner use;

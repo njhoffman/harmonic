@@ -14,7 +14,8 @@ import sys
 from . import __version__
 from .cli_spec import NAME, PLAYER, ROOT, TOPICS, build_parser, find, resolve
 
-RUNNERS = {"analyze": "cli", "catalog": "catalog", "lyrics": "lyrics", "sam": "sam_cli", "web": "web"}
+RUNNERS = {"analyze": "cli", "catalog": "catalog", "lyrics": "lyrics", "play": "play", "sam": "sam_cli",
+           "web": "web"}
 
 
 def error(message: str, status: int = 2) -> int:
@@ -100,7 +101,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if tool.name == "player":
         return run_player(rest)
+    passed: list[str] = []
+    if tool.name == "play" and "--" in rest:
+        # Everything after -- is the player's, not a query word.
+        rest, passed = rest[:rest.index("--")], rest[rest.index("--") + 1:]
     arguments = build_parser(tool).parse_args(rest)
+    if tool.name == "play":
+        arguments.player_arguments = player_arguments(passed)
     module = __import__(f"{__package__}.{RUNNERS[tool.name]}", fromlist=["run"])
     return module.run(arguments)
 

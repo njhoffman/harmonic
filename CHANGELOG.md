@@ -5,6 +5,21 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-29
+
+### Added
+
+- `harmonic play [QUERY ...]` finds a recording in the catalog by its artist, title and
+  album tags and its file names, and starts the player on its newest existing bundle with an
+  existing audio path; the player still checks that the audio matches the bundle. Several
+  matches open fzf on a terminal, or are listed with exit status 2 elsewhere. Words after
+  `--` go to the player, and `-n`/`--dry-run` prints the player command.
+
+### Changed
+
+- `harmonic catalog list` names an untagged recording after a file that still exists,
+  rather than always the first path it was seen at.
+
 ## [0.33.0] - 2026-12-29
 
 ### Added
@@ -1187,7 +1202,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.33.0...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.34.0...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1267,3 +1282,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.31.0]: https://github.com/njhoffman/harmonic/tree/v0.31.0
 [0.32.0]: https://github.com/njhoffman/harmonic/tree/v0.32.0
 [0.33.0]: https://github.com/njhoffman/harmonic/tree/v0.33.0
+[0.34.0]: https://github.com/njhoffman/harmonic/tree/v0.34.0

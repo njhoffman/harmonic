@@ -142,6 +142,15 @@ def list_tracks(database: Path = DEFAULT_DATABASE) -> list[dict]:
         return result
 
 
+def display_title(track: dict) -> str:
+    """"Artist - Title" from the tags, else the title, else a file name (one that still exists first)."""
+    tags = {key.lower(): str(value) for key, value in track["tags"].items()}
+    if tags.get("title"):
+        return f"{tags['artist']} - {tags['title']}" if tags.get("artist") else tags["title"]
+    paths = sorted((Path(item["path"]) for item in track["locations"]), key=lambda path: not path.is_file())
+    return paths[0].name if paths else "Unknown"
+
+
 # harmonic-catalog is `harmonic catalog` (its options are in cli_spec.py).
 main = alias("catalog")
 
@@ -172,8 +181,7 @@ def run(arguments: argparse.Namespace) -> int:
                 heading = f"🔵 Local catalog · {len(tracks)} recording(s)"
                 print(f"\033[36m{heading}\033[0m" if color else heading)
                 for track in tracks:
-                    tags = {key.lower(): str(value) for key, value in track["tags"].items()}
-                    title = tags.get("title") or (Path(track["locations"][0]["path"]).name if track["locations"] else "Unknown")
+                    title = display_title(track)
                     duration = track["sample_count"] / SAMPLE_RATE
                     line = (f"🟢 {track['source_sha256'][:12]}  {duration:7.2f}s  {title}"
                             f"  · {len(track['locations'])} location(s), {len(track['bundles'])} bundle(s)")
