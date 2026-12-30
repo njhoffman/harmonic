@@ -174,9 +174,9 @@ web-build: sync
     cd web && npm run build
     {{ quote(python) }} -m harmonic_analysis.web build --sources web/sources.json --output build/web
 
-# Build and serve the web interface (explorer and wiki) on the LAN at port PORT (host=127.0.0.1: this computer only).
-web port="8888" host="0.0.0.0": web-build
-    {{ quote(python) }} -m harmonic_analysis.web serve --app web/dist --output build/web --host {{ quote(host) }} --port {{ quote(port) }}
+# Build and serve the web interface on the LAN at port PORT (host=127.0.0.1: this computer only; token=auto: require a token).
+web port="8888" host="0.0.0.0" token="": web-build
+    {{ quote(python) }} -m harmonic_analysis.web serve --app web/dist --output build/web --host {{ quote(host) }} --port {{ quote(port) }} {{ if token != "" { "--token " + quote(token) } else { "" } }}
 
 # Run only the web interface's tests (vitest).
 web-test:

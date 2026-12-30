@@ -36,7 +36,7 @@ declare -gA _harmonic_switches=(
   ['harmonic sam overlap-bleed']='--target --output --help -h --version -v'
   ['harmonic web']='--help -h --version -v'
   ['harmonic web build']='--sources --output --help -h --version -v'
-  ['harmonic web serve']='--app --output --host --port --help -h --version -v'
+  ['harmonic web serve']='--app --output --host --port --token --help -h --version -v'
   ['harmonic player']='--audio --preset --textures --view --palette --sources --raw-sources --lyrics --no-lyrics --start --offset-ms --save-offset --calibrate --inspect --audio-check --render-check --render-frames --compositor-check --exit-after --size --fullscreen --frame-report --seek-every --help -h --version -v'
   ['harmonic calibrate']='--applied-ms --json --help -h --version -v'
   ['harmonic help']='--help -h --version -v'
@@ -89,6 +89,7 @@ declare -gA _harmonic_valued=(
   ['harmonic web serve --output']='dir'
   ['harmonic web serve --host']='none'
   ['harmonic web serve --port']='none'
+  ['harmonic web serve --token']='words:auto'
   ['harmonic player --audio']='file'
   ['harmonic player --preset']='file'
   ['harmonic player --textures']='dir'
@@ -132,7 +133,7 @@ declare -gA _harmonic_positional=(
   ['harmonic sam overlap-bleed']='file'
   ['harmonic player']='file'
   ['harmonic calibrate']='file'
-  ['harmonic help']='words:analyze catalog play lyrics sam web player calibrate help completion manpage combined preset graphs controls ember tide dusk moss slate targets residuals mix vocal-only accompaniment-only vocals drums bass zsh bash'
+  ['harmonic help']='words:analyze catalog play lyrics sam web player calibrate help completion manpage combined preset graphs controls ember tide dusk moss slate targets residuals mix vocal-only accompaniment-only vocals drums bass auto zsh bash'
   ['harmonic completion']='words:zsh bash'
 )
 _harmonic_values() {

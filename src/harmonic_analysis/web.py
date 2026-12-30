@@ -5,7 +5,9 @@ and writes `explorer.json` plus an audio index under the output directory. It ne
 modifies anything under `data/`; derived input audio is cached under the output directory.
 `serve` serves the built React app, the explorer data and the indexed WAVs (localhost by
 default; `--host 0.0.0.0` for the LAN), with HTTP Range so the browser can seek. Only files
-named in the audio index are served.
+named in the audio index are served. With `--token`, a request needs the token: once as a
+`?token=` query parameter, which sets a cookie and redirects to the same URL without it, then
+from the cookie.
 """
 
 from __future__ import annotations
@@ -13,14 +15,18 @@ from __future__ import annotations
 import argparse
 from functools import partial
 import hashlib
+import hmac
 from http import HTTPStatus
+from http.cookies import CookieError, SimpleCookie
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import math
 from pathlib import Path
 import re
+import secrets
 import socket
 import sys
+from urllib.parse import parse_qsl, urlencode, urlsplit
 import wave
 
 import numpy as np
@@ -216,13 +222,28 @@ def build(repo: Path, sources: Path, output: Path, log=print) -> Path:
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
          ".svg": "image/svg+xml", ".wav": "audio/wav", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2"}
 RANGE = re.compile(r"bytes=(\d*)-(\d*)$")
+# Safe in a URL and a cookie without quoting.
+TOKEN = re.compile(r"[A-Za-z0-9._~-]{8,128}$")
+DENIED = (b"<!doctype html><title>Harmonic</title><p>This Harmonic server needs its access token. "
+          b"Open the URL that <code>harmonic web serve</code> printed.</p>\n")
+
+
+def access_token(value: str | None) -> str | None:
+    """The token to require: None for none, a new random one for "auto", else the value checked."""
+    if value is None or value == "":
+        return None
+    if value == "auto":
+        return secrets.token_urlsafe(18)
+    if not TOKEN.match(value):
+        raise ValueError("--token needs 8-128 letters, digits or . _ ~ - (or auto)")
+    return value
 
 
 class Handler(SimpleHTTPRequestHandler):
     """Serves the built app, /data/explorer.json and indexed /audio/<id>.wav with byte ranges."""
 
-    def __init__(self, *args, app: Path, output: Path, **kwargs):
-        self.app, self.output = app, output
+    def __init__(self, *args, app: Path, output: Path, token: str | None = None, **kwargs):
+        self.app, self.output, self.token = app, output, token
         index = output / "audio-index.json"
         self.audio = json.loads(index.read_text()) if index.exists() else {}
         super().__init__(*args, directory=str(app), **kwargs)
@@ -291,15 +312,55 @@ class Handler(SimpleHTTPRequestHandler):
                     return
                 remaining -= len(block)
 
+    @staticmethod
+    def same(given: str, token: str) -> bool:
+        return hmac.compare_digest(given.encode(), token.encode())
+
+    def admitted(self, head: bool) -> bool:
+        """Whether the request may be served; when not, the answer (redirect or 401) is already sent."""
+        if self.token is None:
+            return True
+        # Cookies are not kept apart by port: one name per port lets several servers run.
+        name = f"harmonic_token_{self.server.server_address[1]}"
+        try:
+            morsel = SimpleCookie(self.headers.get("Cookie", "")).get(name)
+        except CookieError:
+            morsel = None
+        if morsel is not None and self.same(morsel.value, self.token):
+            return True
+        parts = urlsplit(self.path)
+        query = parse_qsl(parts.query, keep_blank_values=True)
+        given = [value for key, value in query if key == "token"]
+        if given and self.same(given[-1], self.token):
+            rest = urlencode([(key, value) for key, value in query if key != "token"])
+            self.send_response(HTTPStatus.SEE_OTHER)
+            self.send_header("Location", (parts.path or "/") + (f"?{rest}" if rest else ""))
+            self.send_header("Set-Cookie", f"{name}={self.token}; Path=/; HttpOnly; SameSite=Lax")
+            self.send_header("Content-Length", "0")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return False
+        self.send_response(HTTPStatus.UNAUTHORIZED)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(DENIED)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if not head:
+            self.wfile.write(DENIED)
+        return False
+
     def do_GET(self):
-        self.send_file(head=False)
+        if self.admitted(head=False):
+            self.send_file(head=False)
 
     def do_HEAD(self):
-        self.send_file(head=True)
+        if self.admitted(head=True):
+            self.send_file(head=True)
 
 
-def make_server(app: Path, output: Path, host: str = "127.0.0.1", port: int = 8888) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer((host, port), partial(Handler, app=app.resolve(), output=output.resolve()))
+def make_server(app: Path, output: Path, host: str = "127.0.0.1", port: int = 8888,
+                token: str | None = None) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer((host, port), partial(Handler, app=app.resolve(), output=output.resolve(), token=token))
 
 
 def lan_address() -> str | None:
@@ -315,11 +376,14 @@ def lan_address() -> str | None:
     return None if address.startswith("127.") or address == "0.0.0.0" else address
 
 
-def server_urls(host: str, port: int, lan: str | None = None) -> list[str]:
+def server_urls(host: str, port: int, lan: str | None = None, token: str | None = None) -> list[str]:
     """URLs to open for a server bound to host: wildcard binds list localhost and the LAN address."""
+    suffix = f"?token={token}" if token else ""
     if host in ("0.0.0.0", "", "::"):
-        return [f"http://127.0.0.1:{port}/"] + ([f"http://{lan}:{port}/"] if lan else [])
-    return [f"http://[{host}]:{port}/" if ":" in host else f"http://{host}:{port}/"]
+        urls = [f"http://127.0.0.1:{port}/"] + ([f"http://{lan}:{port}/"] if lan else [])
+    else:
+        urls = [f"http://[{host}]:{port}/" if ":" in host else f"http://{host}:{port}/"]
+    return [url + suffix for url in urls]
 
 
 # harmonic-web is `harmonic web` (its options are in cli_spec.py).
@@ -335,12 +399,15 @@ def run(arguments: argparse.Namespace) -> int:
             raise ValueError(f"No built app at {arguments.app}; run `just web-build` first")
         if not (arguments.output / "data" / "explorer.json").exists():
             print(f"🟡 No explorer data in {arguments.output}; the wiki works, the explorer will be empty", file=sys.stderr)
-        server = make_server(arguments.app, arguments.output, arguments.host, arguments.port)
+        token = access_token(arguments.token)
+        server = make_server(arguments.app, arguments.output, arguments.host, arguments.port, token)
         port = server.server_address[1]
-        urls = server_urls(arguments.host, port, lan_address() if arguments.host in ("0.0.0.0", "", "::") else None)
+        urls = server_urls(arguments.host, port, lan_address() if arguments.host in ("0.0.0.0", "", "::") else None,
+                           token)
         print(f"🟢 Harmonic web interface on {urls[0]} (Ctrl-C to stop)")
         for url in urls[1:]:
-            print(f"   On the LAN: {url} (no authentication: anyone on this network can open it)")
+            print(f"   On the LAN: {url}" + ("" if token else
+                  " (no authentication: anyone on this network can open it; --token=auto requires one)"))
         if arguments.host == "127.0.0.1":
             print(f"   From another computer: just web host=0.0.0.0, or ssh -L {port}:127.0.0.1:{port} <this host>")
         try:

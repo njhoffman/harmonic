@@ -859,7 +859,7 @@ Serve the web interface (localhost unless \-\-host is given).
 harmonic web serve [switches]
 .fi
 .PP
-Serves the built React app, the explorer data and the indexed WAVs with HTTP Range. There is no authentication: \-\-host=0.0.0.0 opens it to everyone on the network.
+Serves the built React app, the explorer data and the indexed WAVs with HTTP Range. Without \-\-token there is no authentication: \-\-host=0.0.0.0 opens it to everyone on the network. With it, the printed URLs carry the token; opening one sets a cookie for the browser, and requests without the token get 401. Plain HTTP: the token keeps out others on a trusted network, not someone watching its traffic.
 .TP
 \fB\-\-app=DIR\fR
 Built React app (npm run build) (default: web/dist)
@@ -872,6 +872,9 @@ Bind address; 0.0.0.0 serves the LAN (default: 127.0.0.1)
 .TP
 \fB\-\-port=PORT\fR
 Port on the host (default: 8888)
+.TP
+\fB\-\-token=TOKEN\fR
+Require an access token; auto makes a random one
 .PP
 .nf
   harmonic web serve
@@ -885,6 +888,13 @@ Serve on http://127.0.0.1:8888/
 .fi
 .RS 6
 Serve on the LAN too
+.RE
+.PP
+.nf
+  harmonic web serve \-\-host=0.0.0.0 \-\-token=auto
+.fi
+.RS 6
+Serve on the LAN, only to those given the printed URL
 .RE
 .SS harmonic player
 Play a bundle with feature graphs and optional projectM visuals.
@@ -1169,6 +1179,9 @@ Default SAM target: "drums playing"
 .TP
 \fBbass\fR
 Default SAM target: "bass guitar playing"
+.TP
+\fBauto\fR
+Web access token: a new random one each time the server starts
 .TP
 \fBzsh\fR
 Print the zsh completion script

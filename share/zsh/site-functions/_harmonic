@@ -17,6 +17,10 @@ _harmonic_sam_overlap_bleed_target() {
   local -a values=('vocals:Default SAM target: "singing voice"' 'drums:Default SAM target: "drums playing"' 'bass:Default SAM target: "bass guitar playing"')
   _describe -t values value values "$@"
 }
+_harmonic_web_serve_token() {
+  local -a values=('auto:Web access token: a new random one each time the server starts')
+  _describe -t values value values "$@"
+}
 _harmonic_player_view() {
   local -a values=('combined:Player view: the preset with the feature graphs over it' 'preset:Player view: the preset alone, without graphs' 'graphs:Player view: the feature graphs alone' 'controls:Player view: the scene controls with their curves')
   _describe -t values value values "$@"
@@ -46,7 +50,7 @@ _harmonic_help_words() {
   esac
   _describe -t commands command commands
   (( CURRENT == 2 )) || return
-  local -a topics=('combined:Player view: the preset with the feature graphs over it' 'preset:Player view: the preset alone, without graphs' 'graphs:Player view: the feature graphs alone' 'controls:Player view: the scene controls with their curves' 'ember:Backdrop palette: warm red and orange, for bright, loud recordings' 'tide:Backdrop palette: deep blue, for dark, quiet recordings' 'dusk:Backdrop palette: violet and rose, for dark, loud recordings' 'moss:Backdrop palette: green, for bright, quiet recordings' 'slate:Backdrop palette: neutral gray-blue, for everything in between' 'targets:Source graphs show what SAM separated for each prompt' 'residuals:Source graphs show what remained after each prompt' 'mix:Benchmark case: the vocal and accompaniment stems mixed' 'vocal-only:Benchmark case: the vocal stem alone' 'accompaniment-only:Benchmark case: the accompaniment stem alone' 'vocals:Default SAM target: "singing voice"' 'drums:Default SAM target: "drums playing"' 'bass:Default SAM target: "bass guitar playing"' 'zsh:Print the zsh completion script' 'bash:Print the bash completion script')
+  local -a topics=('combined:Player view: the preset with the feature graphs over it' 'preset:Player view: the preset alone, without graphs' 'graphs:Player view: the feature graphs alone' 'controls:Player view: the scene controls with their curves' 'ember:Backdrop palette: warm red and orange, for bright, loud recordings' 'tide:Backdrop palette: deep blue, for dark, quiet recordings' 'dusk:Backdrop palette: violet and rose, for dark, loud recordings' 'moss:Backdrop palette: green, for bright, quiet recordings' 'slate:Backdrop palette: neutral gray-blue, for everything in between' 'targets:Source graphs show what SAM separated for each prompt' 'residuals:Source graphs show what remained after each prompt' 'mix:Benchmark case: the vocal and accompaniment stems mixed' 'vocal-only:Benchmark case: the vocal stem alone' 'accompaniment-only:Benchmark case: the accompaniment stem alone' 'vocals:Default SAM target: "singing voice"' 'drums:Default SAM target: "drums playing"' 'bass:Default SAM target: "bass guitar playing"' 'auto:Web access token: a new random one each time the server starts' 'zsh:Print the zsh completion script' 'bash:Print the bash completion script')
   _describe -t topics topic topics
 }
 _harmonic_commands() {
@@ -492,6 +496,7 @@ _harmonic_web_serve() {
     '--output=[harmonic web build output]:DIR:_files -/' \
     '--host=[Bind address; 0.0.0.0 serves the LAN]:ADDRESS: ' \
     '--port=[Port on the host]:PORT: ' \
+    '--token=[Require an access token; auto makes a random one]:TOKEN:_harmonic_web_serve_token' \
     '(- *)--help[Show help (also harmonic help COMMAND)]' \
     '(- *)-h[Show help (also harmonic help COMMAND)]' \
     '(- *)--version[Print the version]' \

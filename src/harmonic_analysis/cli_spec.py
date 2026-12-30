@@ -409,16 +409,23 @@ WEB = Command(
                            "Build into another directory"))),
         Command("serve", "Serve the web interface (localhost unless --host is given)",
                 description="Serves the built React app, the explorer data and the indexed WAVs with HTTP Range. "
-                            "There is no authentication: --host=0.0.0.0 opens it to everyone on the network.",
+                            "Without --token there is no authentication: --host=0.0.0.0 opens it to everyone on "
+                            "the network. With it, the printed URLs carry the token; opening one sets a cookie "
+                            "for the browser, and requests without the token get 401. Plain HTTP: the token "
+                            "keeps out others on a trusted network, not someone watching its traffic.",
                 switches=(Switch("--app", "Built React app (npm run build)", value="DIR", default="web/dist",
                                  type="path", complete="dir"),
                           Switch("--output", "harmonic web build output", value="DIR", default="build/web",
                                  type="path", complete="dir"),
                           Switch("--host", "Bind address; 0.0.0.0 serves the LAN", value="ADDRESS",
                                  default="127.0.0.1"),
-                          Switch("--port", "Port on the host", value="PORT", default=8888, type="int")),
+                          Switch("--port", "Port on the host", value="PORT", default=8888, type="int"),
+                          Switch("--token", "Require an access token; auto makes a random one", value="TOKEN",
+                                 suggest=("auto",))),
                 examples=(("harmonic web serve", "Serve on http://127.0.0.1:8888/"),
-                          ("harmonic web serve --host=0.0.0.0", "Serve on the LAN too"))),
+                          ("harmonic web serve --host=0.0.0.0", "Serve on the LAN too"),
+                          ("harmonic web serve --host=0.0.0.0 --token=auto",
+                           "Serve on the LAN, only to those given the printed URL"))),
     ),
     examples=(("harmonic web build", "Build the explorer data into build/web"),
               ("harmonic web serve", "Serve on http://127.0.0.1:8888/")),
@@ -649,6 +656,11 @@ TOPICS = {topic.name: topic for topic in (
           "One of the default prompts of prepare and prepare-song. A --target replaces all three defaults.",
           ((f"harmonic sam overlap-bleed {SONG_PLAN} data/sam-runs/billie-jean --target=bass",
             "Bass disagreement in each chunk overlap"),)),
+    Topic("auto", "Web access token: a new random one each time the server starts",
+          ("harmonic web serve --token=auto",),
+          "harmonic web serve makes a random URL-safe token and prints the URLs that carry it. Opening one "
+          "sets a cookie, so the browser needs the token only once per server start.",
+          (("harmonic web serve --host=0.0.0.0 --token=auto", "Serve on the LAN behind a fresh token"),)),
     Topic("zsh", "Print the zsh completion script",
           ("harmonic completion zsh",),
           "A #compdef function for zsh, with subcommands and switches in separate groups.",

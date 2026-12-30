@@ -11,7 +11,8 @@ import numpy as np
 
 from support import requires
 from harmonic_analysis.sam_jobs import presence_record, save_pair
-from harmonic_analysis.web import AudioIndex, build, lan_address, make_server, second_db, second_means, server_urls
+from harmonic_analysis.web import (AudioIndex, access_token, build, lan_address, make_server, second_db, second_means,
+                                   server_urls)
 
 SR = 48000
 
@@ -172,7 +173,72 @@ class ServerTests(unittest.TestCase):
             self.assertNotIn(b"not served", body, path)
 
 
+class TokenServerTests(ServerTests):
+    TOKEN = "s3cret-Token_1"
+
+    def setUp(self):
+        super().setUp()
+        self.server = make_server(self.app, self.out, port=0, token=self.TOKEN)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.cookie = f"harmonic_token_{self.server.server_address[1]}={self.TOKEN}"
+
+    def get(self, path, method="GET", headers=None):
+        # The inherited tests run as a browser that already holds the cookie.
+        return self.raw(path, method, {"Cookie": self.cookie, **(headers or {})})
+
+    def raw(self, path, method="GET", headers=None):
+        return ServerTests.get(self, path, method, headers)
+
+    def test_requests_without_the_token_are_refused(self):
+        for path in ("/", "/data/explorer.json", "/audio/abc.wav", "/assets/app.js"):
+            with self.subTest(path=path):
+                response, body = self.raw(path)
+                self.assertEqual(response.status, 401)
+                self.assertIn(b"access token", body)
+                self.assertNotIn(b"kind", body)
+        response, body = self.raw("/audio/abc.wav", method="HEAD")
+        self.assertEqual((response.status, body), (401, b""))
+        for headers in ({"Cookie": f"harmonic_token_{self.server.server_address[1]}=wrong-token"},
+                        {"Cookie": f"harmonic_token_1={self.TOKEN}"},  # another port's cookie
+                        {"Cookie": "bad\"cookie;;=="}):
+            with self.subTest(headers=headers):
+                self.assertEqual(self.raw("/", headers=headers)[0].status, 401)
+        self.assertEqual(self.raw("/?token=wrong-token")[0].status, 401)
+        self.assertEqual(self.raw("/?token=%C3%A9t%C3%A9")[0].status, 401)  # non-ASCII is refused, not a crash
+
+    def test_token_in_the_url_sets_the_cookie_and_redirects_without_it(self):
+        response, body = self.raw(f"/wiki/page?view=a&token={self.TOKEN}&x=1")
+        self.assertEqual((response.status, body), (303, b""))
+        self.assertEqual(response.getheader("Location"), "/wiki/page?view=a&x=1")
+        cookie = response.getheader("Set-Cookie")
+        self.assertTrue(cookie.startswith(self.cookie + ";"), cookie)
+        self.assertIn("HttpOnly", cookie)
+        self.assertIn("SameSite=Lax", cookie)
+        self.assertEqual(self.raw(f"/?token={self.TOKEN}")[0].getheader("Location"), "/")
+        response, body = self.raw("/wiki/page?view=a&x=1", headers={"Cookie": "other=1; " + self.cookie})
+        self.assertEqual(response.status, 200)
+        self.assertIn(b"Harmonic", body)
+
+    def test_token_values(self):
+        self.assertIsNone(access_token(None))
+        self.assertIsNone(access_token(""))
+        generated = access_token("auto")
+        self.assertRegex(generated, r"^[A-Za-z0-9_-]{24}$")
+        self.assertNotEqual(generated, access_token("auto"))
+        self.assertEqual(access_token(self.TOKEN), self.TOKEN)
+        for bad in ("short", "has space in it", "semi;colon-token", "x" * 129):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "--token"):
+                access_token(bad)
+
+
 class ServerUrlTests(unittest.TestCase):
+    def test_urls_carry_the_token(self):
+        self.assertEqual(server_urls("0.0.0.0", 8765, "192.168.1.20", "abcdefgh"),
+                         ["http://127.0.0.1:8765/?token=abcdefgh", "http://192.168.1.20:8765/?token=abcdefgh"])
+        self.assertEqual(server_urls("127.0.0.1", 8765, token=None), ["http://127.0.0.1:8765/"])
+
     def test_wildcard_bind_lists_localhost_and_lan(self):
         self.assertEqual(server_urls("0.0.0.0", 8765, "192.168.1.20"),
                          ["http://127.0.0.1:8765/", "http://192.168.1.20:8765/"])

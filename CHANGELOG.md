@@ -5,6 +5,16 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-30
+
+### Added
+
+- `harmonic web serve --token=auto` (or `--token=TOKEN`; `just web token=auto`) requires an
+  access token. The printed URLs carry it; opening one sets a cookie for that server and
+  redirects to the same page without the token, and requests without it get 401. Without
+  `--token` the server is open as before. It still speaks plain HTTP: the token keeps out
+  other people on a trusted network, not someone who can watch its traffic.
+
 ## [0.37.0] - 2026-12-30
 
 ### Added
@@ -1263,7 +1273,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.37.0...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.38.0...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1348,3 +1358,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.36.0]: https://github.com/njhoffman/harmonic/tree/v0.36.0
 [0.36.1]: https://github.com/njhoffman/harmonic/tree/v0.36.1
 [0.37.0]: https://github.com/njhoffman/harmonic/tree/v0.37.0
+[0.38.0]: https://github.com/njhoffman/harmonic/tree/v0.38.0

@@ -255,7 +255,7 @@ Local evidence is ignored by Git. See the
   `--offset-ms N --save-offset` saves one without playing. Frame reports
   record the applied offset and its source. The owner still needs to save a
   value for the Xonar output.
-- [~] **Measure physical audio/picture offset with a loopback** (p1) [test] (added 2026-11-26)
+- [ ] **Measure physical audio/picture offset with a loopback** (p1) [test] (added 2026-11-26)
   Saved offsets are tuned by ear. The frame report adds up reported queues
   only; DAC, sound-server buffering beyond ALSA, and panel latency are
   unmeasured. Add a flash-and-click calibration view, record it with a camera
@@ -342,12 +342,15 @@ Local evidence is ignored by Git. See the
   fetches tags, accepts a summary and trailer, and runs `just publish-release`,
   which builds notes from `scripts/version.py notes` (covered by
   `tests/test_version.py`).
-- [ ] **Bound memory for long recordings** (p2) [perf] (added 2026-11-19)
+- [ ] **Bound memory for long recordings** (p3) [perf] (added 2026-11-19)
   Worker plan validation and inspection now stream PCM checks by chunk.
   Stitching now bounds float64 scratch to a chunk/overlap and measures levels
   blockwise; its mono source and float32 outputs still grow with track length.
   Feature extraction and playback still load whole tracks. Continue reducing
   those allocations; the broader bounded-memory task remains incomplete.
+  **Owner (2026-12-30):** no long mixes are planned, only regular song
+  lengths (a 5-minute song decodes to about 115 MB), so this waits until
+  longer recordings are wanted.
 - [ ] **Add validated artifact retention and cleanup policies** (p2) [feature] (added 2026-11-19)
   Keep current benchmark WAVs/jobs for quality review. Delete separated audio
   only after validating durable features/provenance and confirming retention
@@ -436,7 +439,7 @@ Local evidence is ignored by Git. See the
   **Done (v0.32.0):** as planned. Python and native readers refuse the same
   malformed files (shared cases in `tests/test_player.py`); the keys and
   Shift+L save were checked on a private Xvfb.
-- [ ] **Import lyrics from LRCLIB** (p3) [feature] (added 2026-12-29)
+- [~] **Import lyrics from LRCLIB** (p3) [feature] (added 2026-12-29)
   Look up synced lyrics by artist, title, album and duration
   (lrclib.net/docs), write the same `harmonic.lyrics.v1` file with the
   provider in `source`, and keep it opt-in (network). Check that its terms
@@ -490,11 +493,15 @@ Local evidence is ignored by Git. See the
 - [x] **Serve the web interface on the LAN** (p2) [feature] (done 2026-12-03 22:53)
   `just web` binds 0.0.0.0 and prints the LAN URL; `host=127.0.0.1` keeps it
   local. `harmonic web serve` itself still defaults to 127.0.0.1.
-- [ ] **Optional access token for LAN web serving** (p3) [feature] (added 2026-12-03)
+- [x] **Optional access token for LAN web serving** (p3) [feature] (added 2026-12-03) (done 2026-12-30 04:23)
   `harmonic web serve` has no authentication, so on the LAN anyone on the
   network can read the explorer data and the indexed recordings. Add an
   optional `--token` (query parameter once, then a cookie) in
   `src/harmonic_analysis/web.py` if the server is used on shared networks.
+  **Done (v0.38.0):** `--token=auto|TOKEN` (`just web token=auto`): printed
+  URLs carry `?token=`, which sets an HttpOnly, SameSite=Lax cookie per port
+  and redirects without it; anything else gets 401. Plain HTTP still: it
+  keeps out others on a trusted network, not an eavesdropper.
 
 ## Later milestones
 

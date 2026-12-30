@@ -395,6 +395,7 @@ readable on GitHub).
 just web-install    # once: npm ci in web/ (Node.js 24+ and npm)
 just web            # build the app and the data, then serve port 8888 on the LAN
 just web host=127.0.0.1   # this computer only
+just web token=auto # on the LAN, only through the printed URLs
 just web-test       # vitest only; `just test` also runs it when web/node_modules exists
 ```
 
@@ -406,9 +407,13 @@ versions; missing runs are skipped). It writes `build/web/data/explorer.json`, a
 the WAVs it may serve, and a cache of 16-bit input audio. Nothing under `data/` changes.
 `harmonic-web serve` answers only on 127.0.0.1 by default; `just web` passes `--host 0.0.0.0`
 so other computers on the LAN can open it, and prints the LAN URL. It serves the app, the data
-and the indexed WAVs, with byte ranges so playback can seek, read-only and without
-authentication: use `just web host=127.0.0.1` on an untrusted network, and forward the port
-(`ssh -L 8888:127.0.0.1:8888 HOST`) for remote access.
+and the indexed WAVs, with byte ranges so playback can seek, read-only and by default without
+authentication. `--token=auto` (or `--token=TOKEN`, 8 or more URL-safe characters) requires
+an access token: the printed URLs carry it as `?token=`, opening one sets an HttpOnly cookie
+for that port and redirects to the same page without it, and any request without the token
+gets 401. The server speaks plain HTTP, so a token keeps out other people on a trusted
+network, not someone who can watch its traffic. On an untrusted network use
+`just web host=127.0.0.1` and forward the port (`ssh -L 8888:127.0.0.1:8888 HOST`).
 
 The explorer has four views:
 
