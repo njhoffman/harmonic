@@ -331,6 +331,27 @@ Local evidence is ignored by Git. See the
 
 ## Processing
 
+- [~] **Benchmark Stem Fission against SAM Audio** (p2) [test] (added 2026-12-30)
+  SAM Audio's weights are unchanged since 2025-12-30 and its repository's
+  last commit was in May 2026. Meta's Stem Fission (`facebook/stem-fission`,
+  arXiv 2612.27694, MIT code and weights, uploaded 2026-12-24) separates
+  vocals, drums, bass and other with no prompts; its card claims
+  state-of-the-art quality, v1-Small (444M) in about 4 GB VRAM at bf16 and
+  v1-Large (1034M) in about 7 GB. A fixed-stem separator should output near
+  silence for an absent stem, SAM's main failure here. First check v1-Small
+  on the GTX 960, then score both on the MUSDB18
+  wide-run cases with the existing scorer (absent fill-in, gain, lag, seams,
+  run time).
+  **Local trial (2026-12-30, 30 s of Billie Jean, v1-Small):** torch 2.14.1+cu126
+  supports the GTX 960 (sm_50 build). One pass OOMs in fp32 and fp16: the
+  desktop holds about 0.93 GB, leaving about 3 GB. CPU fp32 works at 0.06x
+  real time. Two passes (encoder over every chunk, then the separator alone,
+  fp16) fit: peak 0.9 GB then 2.1 GB, 0.25x real time (34 s encode + 86 s
+  separate), stems within 58-66 dB SNR of the CPU fp32 run.
+  **Tooling (v0.41.0):** `workers/stem_fission` (pinned env, two-pass worker,
+  resumable; weights in data/models/stem-fission), `harmonic stem-fission
+  score-musdb` and `compare-musdb`; both scorers now report lag-aligned SDR.
+  Next: the 138-job wide run (about 3.3 h), SAM rescored with SDR, compare.
 - [ ] **Define shared SAM cache and cross-version compatibility** (p2) [feature] (added 2026-11-19)
   Job-local resume validates code and recorded runtime identity. Evaluate
   content-level dependency fingerprints and compatibility across versions before

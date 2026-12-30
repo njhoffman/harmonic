@@ -5,6 +5,24 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-30
+
+### Added
+
+- A Stem Fission worker (`workers/stem_fission/`, `just stem-fission-sync`, `-weights`, `-doctor`,
+  `-run`): Meta's MIT-licensed vocals/drums/bass/other separator in its own pinned environment,
+  reading the same prepared job directories as the SAM worker. On a 4 GB GPU it runs the encoder
+  over every chunk first and then the separator alone, so v1-Small fits the GTX 960 (about 95 s
+  per 20 s job). Runs resume where they stopped; each result carries a
+  `harmonic.stem-fission-result.v1` report with the job checksum, model revision, weight hashes,
+  settings and run time.
+- `harmonic stem-fission score-musdb` scores Stem Fission results on a prepared MUSDB18 run with
+  the SAM benchmark's references, lag alignment, absent limit and windows; `harmonic stem-fission
+  compare-musdb` puts its figures next to each SAM prompt's, stem by stem.
+- MUSDB scores (SAM and Stem Fission) now include `sdr_db`, the lag-aligned signal-to-distortion
+  ratio of a present target, which counts leakage from other stems as well as loss. Existing
+  fields are unchanged.
+
 ## [0.40.0] - 2026-12-30
 
 ### Added
@@ -1306,7 +1324,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.40.0...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.41.0...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1394,3 +1412,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.38.0]: https://github.com/njhoffman/harmonic/tree/v0.38.0
 [0.39.0]: https://github.com/njhoffman/harmonic/tree/v0.39.0
 [0.40.0]: https://github.com/njhoffman/harmonic/tree/v0.40.0
+[0.41.0]: https://github.com/njhoffman/harmonic/tree/v0.41.0

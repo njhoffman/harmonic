@@ -1,0 +1,25 @@
+[project]
+name = "harmonic-stem-fission-worker"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "stem-fission @ git+https://github.com/facebookresearch/stem-fission.git@68b464ecb92f6d6b60747e52a46279b77e401db5",
+  "torch==2.14.1",
+  "torchaudio==2.11.0",
+  "torchcodec==1.0.0",
+  "numpy==2.6.0",
+]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+# CUDA 12.6 builds still include Maxwell (sm_50) code, so they run on the GTX 960.
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu126" }
+torchaudio = { index = "pytorch-cu126" }

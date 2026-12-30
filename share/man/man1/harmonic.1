@@ -847,6 +847,93 @@ Bass disagreement in each overlap
 .RS 6
 Vocals, saved as JSON
 .RE
+.SS harmonic stem\-fission
+Score Stem Fission separations of MUSDB18 jobs and compare with SAM.
+.PP
+.nf
+harmonic stem\-fission COMMAND [ARGUMENTS]
+.fi
+.PP
+Meta's Stem Fission separates vocals, drums, bass and other without prompts. Its worker (workers/stem_fission, just stem\-fission\-run) separates the same prepared job directories as SAM Audio, in two passes on a 4 GB GPU. The scores use the SAM benchmark's own references, lag alignment, absent limit, windows and SDR, so the two engines line up job for job.
+.PP
+.nf
+  harmonic stem\-fission score\-musdb data/aws\-gpu/musdb\-wide\-run/prepared data/stem\-fission/musdb\-wide\-run/results \-\-output=data/stem\-fission/musdb\-wide\-run/scores
+.fi
+.RS 6
+Score the wide run
+.RE
+.PP
+.nf
+  harmonic stem\-fission compare\-musdb data/stem\-fission/musdb\-wide\-run/sam\-scores data/stem\-fission/musdb\-wide\-run/scores
+.fi
+.RS 6
+Compare it with SAM
+.RE
+.SS harmonic stem\-fission score\-musdb
+Score Stem Fission results for a prepared MUSDB run.
+.PP
+.nf
+harmonic stem\-fission score\-musdb RUN RESULTS \-\-output=DIR
+.fi
+.PP
+Every job of RUN needs a validated result in RESULTS. Each of the four stems is scored against its own reference stem.
+.TP
+\fIRUN\fR
+Prepared MUSDB run
+.TP
+\fIRESULTS\fR
+Directory of per\-job Stem Fission results
+.TP
+\fB\-\-output=DIR\fR
+New scores directory
+.PP
+.nf
+  harmonic stem\-fission score\-musdb data/aws\-gpu/musdb\-wide\-run/prepared data/stem\-fission/musdb\-wide\-run/results \-\-output=data/stem\-fission/musdb\-wide\-run/scores
+.fi
+.RS 6
+Score the wide run
+.RE
+.PP
+.nf
+  harmonic stem\-fission score\-musdb data/musdb/run data/musdb/fission\-results \-\-output=data/musdb/fission\-scores
+.fi
+.RS 6
+Score another prepared run
+.RE
+.SS harmonic stem\-fission compare\-musdb
+Compare SAM and Stem Fission scores stem by stem.
+.PP
+.nf
+harmonic stem\-fission compare\-musdb SAM_SCORES STEM_FISSION_SCORES [switches]
+.fi
+.PP
+Over the jobs both summaries hold: per stem, the median gain and SDR of present targets and how many absent targets stayed below the absent limit, for Stem Fission and for each SAM prompt of that stem.
+.TP
+\fISAM_SCORES\fR
+harmonic sam score\-musdb output
+.TP
+\fISTEM_FISSION_SCORES\fR
+harmonic stem\-fission score\-musdb output
+.TP
+\fB\-\-output=FILE\fR
+Also write the comparison to a new JSON file
+.TP
+\fB\-\-json\fR
+Print the comparison as JSON
+.PP
+.nf
+  harmonic stem\-fission compare\-musdb data/stem\-fission/musdb\-wide\-run/sam\-scores data/stem\-fission/musdb\-wide\-run/scores
+.fi
+.RS 6
+Print the comparison table
+.RE
+.PP
+.nf
+  harmonic stem\-fission compare\-musdb data/stem\-fission/musdb\-wide\-run/sam\-scores data/stem\-fission/musdb\-wide\-run/scores \-\-output=data/stem\-fission/musdb\-wide\-run/compare.json
+.fi
+.RS 6
+Also keep it as JSON
+.RE
 .SS harmonic web
 Build and serve the local web interface.
 .PP

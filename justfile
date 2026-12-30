@@ -103,6 +103,26 @@ sam-musdb-retarget run output +options: sync
 sam-musdb-score run results output: sync
     {{ quote(python) }} -m harmonic_analysis.sam_cli score-musdb {{ quote(run) }} {{ quote(results) }} --output {{ quote(output) }}
 
+# Install the pinned Stem Fission worker environment (CUDA 12.6 PyTorch, about 3 GB).
+stem-fission-sync:
+    @UV_HTTP_TIMEOUT=600 python3 scripts/run_status.py "Syncing Stem Fission worker" uv sync --project workers/stem_fission --frozen
+
+# Download the v1-Small weights (1.8 GB, MIT) into data/models/stem-fission; resumes a partial download.
+stem-fission-weights model="v1-Small":
+    @workers/stem_fission/.venv/bin/python workers/stem_fission/worker.py weights --model {{ quote(model) }}
+
+# Report the worker's versions, weights and CUDA device.
+stem-fission-doctor:
+    @workers/stem_fission/.venv/bin/python workers/stem_fission/worker.py doctor
+
+# Separate prepared jobs with Stem Fission; rerun the same command to resume (Ctrl-C pauses).
+stem-fission-run jobs="data/aws-gpu/musdb-wide-run/prepared/jobs" output="data/stem-fission/musdb-wide-run/results" *options:
+    PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True workers/stem_fission/.venv/bin/python workers/stem_fission/worker.py run {{ quote(jobs) }} --output {{ quote(output) }} {{ options }}
+
+# Score Stem Fission MUSDB results with the SAM benchmark's references and measures.
+stem-fission-score run results output: sync
+    {{ quote(python) }} -m harmonic_analysis.command stem-fission score-musdb {{ quote(run) }} {{ quote(results) }} --output {{ quote(output) }}
+
 # Compare 10 s, 20 s, and 30 s context on each track's common 20 s core.
 sam-musdb-context run results output: sync
     {{ quote(python) }} -m harmonic_analysis.sam_cli musdb-context {{ quote(run) }} {{ quote(results) }} --output {{ quote(output) }}

@@ -15,7 +15,8 @@ from . import __version__
 from .cli_spec import NAME, PLAYER, ROOT, TOPICS, build_parser, find, resolve
 
 RUNNERS = {"analyze": "cli", "calibrate": "calibrate", "catalog": "catalog", "lyrics": "lyrics", "play": "play",
-           "presets": "presets", "sam": "sam_cli", "web": "web"}
+           "presets": "presets", "sam": "sam_cli", "stem-fission": "stem_fission",
+           "web": "web"}
 
 
 def error(message: str, status: int = 2) -> int:

@@ -275,11 +275,18 @@ def _reference_stems(run: Path, track: str, cache: dict) -> dict[str, np.ndarray
     return cache[track]
 
 
-def score_job(run: Path, results: Path, job_name: str, meta: dict, cache: dict,
-              expected_stems: dict[str, str] | None = None) -> dict:
-    job_path = run / "jobs" / job_name / "job.json"
-    report = validate_result(job_path, results / job_name)
-    job, pcm = load_job(job_path)
+def sdr_db(reference: np.ndarray, estimate: np.ndarray) -> float | None:
+    """Signal-to-distortion ratio of an aligned estimate; leakage and loss both count as distortion."""
+    reference = np.asarray(reference, np.float64)
+    error = np.sum((np.asarray(estimate, np.float64) - reference) ** 2)
+    power = np.sum(reference ** 2)
+    if not power:
+        return None
+    return float(10 * np.log10(power / max(error, power * 1e-30)))  # an exact estimate: 300 dB
+
+
+def job_references(run: Path, job_name: str, meta: dict, pcm: np.ndarray, cache: dict) -> tuple[dict, np.ndarray, list]:
+    """The job's audible reference stems and its centered mono input; quiet stems count as absent."""
     track, start, count = meta["track"], meta["start_sample"], meta["sample_count"]
     stems = _reference_stems(run, track, cache)
     full = np.sum([stems[s] for s in meta["stems"]], axis=0, dtype=np.float32)
@@ -289,7 +296,44 @@ def score_job(run: Path, results: Path, job_name: str, meta: dict, cache: dict,
     mono = centered(pcm.mean(axis=1, dtype=np.float32))
     floor = rms(mono) * 10 ** (PRESENT_DB / 20)
     quiet = sorted(s for s, r in refs.items() if rms(r) <= floor)
-    refs = {s: r for s, r in refs.items() if rms(r) > floor}
+    return {s: r for s, r in refs.items() if rms(r) > floor}, mono, quiet
+
+
+def score_target(refs: dict, mono: np.ndarray, estimate: np.ndarray, expected: str, start: int, count: int) -> dict:
+    """Score one centered [target, residual] estimate against the expected stem, lag-aligned."""
+    entry = {"expected_stem": expected, "target_over_input_rms": rms(estimate[:, 0]) / rms(mono),
+             "gains": _gains(refs, estimate)}
+    if expected in refs:
+        lag, peak, zero = best_lag(estimate[:, 0], refs[expected])
+        entry["timing"] = {"best_lag_samples": lag, "best_lag_ms": lag * 1000 / SAMPLE_RATE,
+                           "normalized_correlation_best": peak, "normalized_correlation_zero": zero}
+        # estimate[t] ~ reference[t - lag]: align, trimming the non-overlapping edge.
+        est = estimate[lag:] if lag > 0 else estimate[:count + lag]
+        aligned = {k: (v[:count - lag] if lag > 0 else v[-lag:]) for k, v in refs.items()}
+        if lag:
+            entry["gains_at_best_lag"] = _gains(aligned, est)
+        entry["sdr_db"] = sdr_db(aligned[expected], est[:, 0])
+        windows = []  # lag-aligned, so a constant model delay is not counted as dropout
+        for offset in range(0, len(est) - WINDOW + 1, WINDOW):
+            section = slice(offset, offset + WINDOW)
+            if rms(aligned[expected][section]) > 0.01 * rms(aligned[expected]):
+                gain = _gains({k: v[section] for k, v in aligned.items()}, est[section]).get(expected)
+                windows.append({"start_sample": start + offset + max(lag, 0),
+                                "target_gain": gain["target"] if gain else None})
+        entry["windows"] = windows
+    else:
+        entry["absence_check"] = {"limit": ABSENT_LIMIT,
+                                  "pass": entry["target_over_input_rms"] <= ABSENT_LIMIT}
+    return entry
+
+
+def score_job(run: Path, results: Path, job_name: str, meta: dict, cache: dict,
+              expected_stems: dict[str, str] | None = None) -> dict:
+    job_path = run / "jobs" / job_name / "job.json"
+    report = validate_result(job_path, results / job_name)
+    job, pcm = load_job(job_path)
+    start, count = meta["start_sample"], meta["sample_count"]
+    refs, mono, quiet = job_references(run, job_name, meta, pcm, cache)
     targets = {}
     for target, expected in (expected_stems or EXPECTED).items():
         directory = results / job_name
@@ -300,30 +344,8 @@ def score_job(run: Path, results: Path, job_name: str, meta: dict, cache: dict,
                 raise ValueError(f"{job_name}: {target}-{role}.wav changed after validation")
         estimate = np.column_stack([centered(read_wave(directory / f"{target}-{role}.wav"))
                                     for role in ("target", "residual")])
-        entry = {"prompt": job["targets"][target], "expected_stem": expected,
-                 "target_over_input_rms": rms(estimate[:, 0]) / rms(mono),
-                 "gains": _gains(refs, estimate)}
-        if expected in refs:
-            lag, peak, zero = best_lag(estimate[:, 0], refs[expected])
-            entry["timing"] = {"best_lag_samples": lag, "best_lag_ms": lag * 1000 / SAMPLE_RATE,
-                               "normalized_correlation_best": peak, "normalized_correlation_zero": zero}
-            # estimate[t] ~ reference[t - lag]: align, trimming the non-overlapping edge.
-            est = estimate[lag:] if lag > 0 else estimate[:count + lag]
-            aligned = {k: (v[:count - lag] if lag > 0 else v[-lag:]) for k, v in refs.items()}
-            if lag:
-                entry["gains_at_best_lag"] = _gains(aligned, est)
-            windows = []  # lag-aligned, so a constant model delay is not counted as dropout
-            for offset in range(0, len(est) - WINDOW + 1, WINDOW):
-                section = slice(offset, offset + WINDOW)
-                if rms(aligned[expected][section]) > 0.01 * rms(aligned[expected]):
-                    gain = _gains({k: v[section] for k, v in aligned.items()}, est[section]).get(expected)
-                    windows.append({"start_sample": start + offset + max(lag, 0),
-                                    "target_gain": gain["target"] if gain else None})
-            entry["windows"] = windows
-        else:
-            entry["absence_check"] = {"limit": ABSENT_LIMIT,
-                                      "pass": entry["target_over_input_rms"] <= ABSENT_LIMIT}
-        targets[target] = entry
+        targets[target] = {"prompt": job["targets"][target],
+                           **score_target(refs, mono, estimate, expected, start, count)}
     return {"kind": SCORE_KIND, "job": job_name, **meta,
             "job_sha256": report["job_sha256"], "model": report["model"],
             "auxiliary_text_model": report.get("auxiliary_text_model"),
@@ -340,6 +362,7 @@ def summary_row(entry: dict) -> dict:
             "expected_gain_at_lag": ((entry.get("gains_at_best_lag") or {})
                                      .get(entry["expected_stem"]) or {}).get("target"),
             "absent_pass": entry.get("absence_check", {}).get("pass"),
+            "sdr_db": entry.get("sdr_db"),
             "weak_windows": sum(1 for w in entry.get("windows", []) if (w["target_gain"] or 0) < 0.5),
             "windows": len(entry.get("windows", []))}
 

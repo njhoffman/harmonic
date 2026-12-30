@@ -78,6 +78,8 @@ Commands:
   lyrics          Import timed lyrics from LRC files or LRCLIB and correct their
                   timing
   sam             Prepare, validate, stitch and score SAM Audio separation jobs
+  stem-fission    Score Stem Fission separations of MUSDB18 jobs and compare
+                  with SAM
   web             Build and serve the local web interface
   player          Play a bundle with feature graphs and optional projectM
                   visuals
@@ -853,6 +855,36 @@ outputs remain supported. Source features are extracted **after** audio stitchin
 so internal chunk seams do not become new zero-padded analysis-window edges.
 Playback remains the original stereo mix; its final source readouts hold at the
 last source sample. Job inputs and benchmark WAVs are retained for review.
+
+## Stem Fission comparison
+
+[Stem Fission](https://huggingface.co/facebook/stem-fission) (Meta, MIT code and
+weights) separates a song into vocals, drums, bass and other with no prompts. Its
+worker, `workers/stem_fission/`, has its own pinned environment and reads the
+same prepared job directories as the SAM worker, so both engines are scored on
+identical inputs. On this desktop's GTX 960 (4 GB, of which the desktop keeps
+about 0.9 GB) v1-Small does not fit in one pass; the worker runs the encoder
+over every 8-second chunk first, then frees it for the separator (peaks of 0.9
+and 2.1 GB). A 20-second job takes about 95 s; fp16 output matches a CPU fp32
+run within 58–66 dB SNR.
+
+```sh
+just stem-fission-sync       # pinned CUDA 12.6 PyTorch, about 3 GB
+just stem-fission-weights    # v1-Small, 1.8 GB, into data/models/stem-fission
+just stem-fission-doctor     # versions, weights and the CUDA device
+just stem-fission-run        # the MUSDB wide run; rerun to resume, Ctrl-C pauses
+just stem-fission-score data/aws-gpu/musdb-wide-run/prepared \
+  data/stem-fission/musdb-wide-run/results data/stem-fission/musdb-wide-run/scores
+harmonic stem-fission compare-musdb data/stem-fission/musdb-wide-run/sam-scores \
+  data/stem-fission/musdb-wide-run/scores
+```
+
+Each result holds a 48 kHz mono float32 WAV per stem and a
+`harmonic.stem-fission-result.v1` report with the job checksum, the model's
+code revision and weight hashes, the settings and the run time. Scoring reuses
+the SAM benchmark's references, centering, lag alignment, absent limit and
+windows, and both scorers now also report a lag-aligned SDR for present
+targets, which counts leakage from other stems as well as loss.
 
 ## Scene controls and palettes
 

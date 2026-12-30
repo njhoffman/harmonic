@@ -627,12 +627,55 @@ MANPAGE = Command(
     examples=(("harmonic manpage > ~/.local/share/man/man1/harmonic.1", "Install the man page"),),
 )
 
+STEM_FISSION = Command(
+    "stem-fission", "Score Stem Fission separations of MUSDB18 jobs and compare with SAM",
+    description="Meta's Stem Fission separates vocals, drums, bass and other without prompts. Its worker "
+                "(workers/stem_fission, just stem-fission-run) separates the same prepared job directories as "
+                "SAM Audio, in two passes on a 4 GB GPU. The scores use the SAM benchmark's own references, lag "
+                "alignment, absent limit, windows and SDR, so the two engines line up job for job.",
+    commands=(
+        Command("score-musdb", "Score Stem Fission results for a prepared MUSDB run",
+                description="Every job of RUN needs a validated result in RESULTS. Each of the four stems is "
+                            "scored against its own reference stem.",
+                arguments=(Arg("RUN", "Prepared MUSDB run", type="path", complete="dir"),
+                           Arg("RESULTS", "Directory of per-job Stem Fission results", type="path", complete="dir")),
+                switches=(_output("New scores directory"),),
+                examples=(("harmonic stem-fission score-musdb data/aws-gpu/musdb-wide-run/prepared "
+                           "data/stem-fission/musdb-wide-run/results --output=data/stem-fission/musdb-wide-run/scores",
+                           "Score the wide run"),
+                          ("harmonic stem-fission score-musdb data/musdb/run data/musdb/fission-results "
+                           "--output=data/musdb/fission-scores", "Score another prepared run")),),
+        Command("compare-musdb", "Compare SAM and Stem Fission scores stem by stem",
+                description="Over the jobs both summaries hold: per stem, the median gain and SDR of present "
+                            "targets and how many absent targets stayed below the absent limit, for Stem Fission "
+                            "and for each SAM prompt of that stem.",
+                arguments=(Arg("SAM_SCORES", "harmonic sam score-musdb output", type="path", complete="dir"),
+                           Arg("STEM_FISSION_SCORES", "harmonic stem-fission score-musdb output", type="path",
+                               complete="dir")),
+                switches=(Switch("--output", "Also write the comparison to a new JSON file", value="FILE",
+                                 type="path", complete="file"),
+                          Switch("--json", "Print the comparison as JSON")),
+                examples=(("harmonic stem-fission compare-musdb data/stem-fission/musdb-wide-run/sam-scores "
+                           "data/stem-fission/musdb-wide-run/scores", "Print the comparison table"),
+                          ("harmonic stem-fission compare-musdb data/stem-fission/musdb-wide-run/sam-scores "
+                           "data/stem-fission/musdb-wide-run/scores --output=data/stem-fission/musdb-wide-run/"
+                           "compare.json", "Also keep it as JSON"))),
+    ),
+    examples=(("harmonic stem-fission score-musdb data/aws-gpu/musdb-wide-run/prepared "
+               "data/stem-fission/musdb-wide-run/results --output=data/stem-fission/musdb-wide-run/scores",
+               "Score the wide run"),
+              ("harmonic stem-fission compare-musdb data/stem-fission/musdb-wide-run/sam-scores "
+               "data/stem-fission/musdb-wide-run/scores", "Compare it with SAM")),
+    see_also=("harmonic sam",),
+)
+
+
 ROOT = Command(
     NAME, "Offline music analysis, source separation and visual playback",
     usage=("harmonic COMMAND [switches] [ARGUMENTS]",),
     description="Analyze a local recording into a sample-aligned feature bundle, separate it with SAM Audio "
                 "on a GPU host, and play it back with graphs and projectM presets.",
-    commands=(ANALYZE, CATALOG, PLAY, LYRICS, SAM, WEB, PLAYER, PRESETS, CALIBRATE, HELP_COMMAND, COMPLETION,
+    commands=(ANALYZE, CATALOG, PLAY, LYRICS, SAM, STEM_FISSION, WEB, PLAYER, PRESETS, CALIBRATE, HELP_COMMAND, COMPLETION,
               MANPAGE),
     switches=GLOBAL_SWITCHES,
     environment=(("NO_COLOR", "Turn colors off"),
