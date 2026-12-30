@@ -605,11 +605,18 @@ Local evidence is ignored by Git. See the
   the player is step 2.
   **Done (v0.34.0):** step 1 as planned (`harmonic play`); step 2 is its own
   item below.
-- [ ] **Playlist navigation in the player** (p2) [feature] (added 2026-12-29)
+- [x] **Playlist navigation in the player** (p2) [feature] (added 2026-12-29) (done 2026-12-29 21:39)
   `harmonic play QUERY` plays one recording. Let a query that matches several
   (or a saved list) play them in turn: the player loads the next bundle at the
   end of a recording, with keys for next and previous, verifying each bundle
   and its audio as it loads, and its lyrics found by hash as now.
+  **Plan (owner, 2026-12-29):** fzf multi-select (Tab marks; marked ones
+  play in list order), `--all` off a terminal. The player takes several
+  `BUNDLE --audio PATH` pairs, advances at the end of each recording, and
+  Page Down / Page Up go to the next / previous. A recording that fails to
+  load is skipped with a warning.
+  **Done (v0.35.0):** as planned; the next recording is loaded and verified
+  in the background while one plays.
 - [ ] **Make todo-fzf clipboard shortcuts portable** (p2) [bug] (added 2026-10-22)
   Verify Ctrl-Y/Alt-Y with `~/.shell/scripts/clip/pushclip.sh` here and provide a
   supported fallback elsewhere. Interactive prompt pasting awaits owner use;

@@ -5,12 +5,17 @@
 
 #include <algorithm>
 #include <cmath>
+#include <future>
 #include <iostream>
 #include <stdexcept>
 
 namespace {
+struct Entry {
+    std::filesystem::path manifest, audio;  // audio: a relocated original, or empty
+};
 struct Options {
-    std::filesystem::path manifest, audio, render_check, preset, compositor_check, frame_report, lyrics;
+    std::vector<Entry> entries;  // played in order; more than one only for interactive playback
+    std::filesystem::path render_check, preset, compositor_check, frame_report, lyrics;
     std::vector<std::string> textures;
     bool help = false, version = false, inspect = false, audio_check = false, no_lyrics = false;
     bool explicit_view = false, residuals = false, raw_sources = false, fullscreen = false, explicit_offset = false, save_offset = false;
@@ -31,10 +36,10 @@ std::string gl_string(GLenum name) {
     return value ? value : "";
 }
 void usage() {
-    std::cout << "Usage: harmonic-player BUNDLE_OR_MANIFEST [options]\n"
+    std::cout << "Usage: harmonic-player BUNDLE [--audio PATH] [BUNDLE [--audio PATH] ...] [options]\n"
         "  -h, --help            Show usage and controls\n"
         "  -v, --version         Print the built player version\n"
-        "  --audio PATH          Relocate the original audio (checksum must match)\n"
+        "  --audio PATH          Relocated audio of the bundle before it (checksum must match)\n"
         "  --preset FILE         Play a local projectM preset behind the graph UI\n"
         "  --textures PATH       Preset texture directory (repeatable)\n"
         "  --view MODE           combined, preset, or graphs (default: combined with preset)\n"
@@ -55,7 +60,9 @@ void usage() {
         "  --fullscreen          Open fullscreen at the desktop resolution\n"
         "  --frame-report FILE   Record frame, GPU, and seek timing to JSON (needs --exit-after)\n"
         "  --seek-every SECONDS  Scripted seeks during a frame report\n"
+        "\nSeveral bundles play in turn (interactive playback only).\n"
         "\nControls: Space play/pause; arrows seek 5s (Shift: 30s); Home restart;\n"
+        "Page Down/Page Up next/previous recording;\n"
         "N absolute/normalized scale; R targets/residuals; G gated/raw sources; V preset/graphs view; comma/period offset -/+10ms;\n"
         "Backspace reset offset; S save offset for this output device; L show/hide lyrics;\n"
         "[/] lyrics -/+100ms; Shift+L save the lyric offset; click the track envelope to seek;\n"
@@ -80,7 +87,12 @@ Options parse(int argc, char** argv) {
         };
         if (argument == "--help" || argument == "-h") { options.help = true; return options; }
         else if (argument == "--version" || argument == "-v") { options.version = true; return options; }
-        else if (argument == "--audio") options.audio = value();
+        else if (argument == "--audio") {
+            const auto path = value();
+            if (options.entries.empty() || !options.entries.back().audio.empty())
+                throw std::runtime_error("--audio follows the bundle it belongs to, once");
+            options.entries.back().audio = path;
+        }
         else if (argument == "--preset") options.preset = value();
         else if (argument == "--textures") options.textures.push_back(value());
         else if (argument == "--view") {
@@ -132,10 +144,9 @@ Options parse(int argc, char** argv) {
             options.render_frames = static_cast<int>(count);
         }
         else if (argument.starts_with('-')) throw std::runtime_error("Unknown option: " + argument);
-        else if (options.manifest.empty()) options.manifest = argument;
-        else throw std::runtime_error("Unexpected argument: " + argument);
+        else options.entries.push_back({argument, {}});
     }
-    if (options.manifest.empty()) throw std::runtime_error("Specify an analysis bundle or manifest");
+    if (options.entries.empty()) throw std::runtime_error("Specify an analysis bundle or manifest");
     if (static_cast<int>(options.inspect) + options.audio_check + !options.render_check.empty() + !options.compositor_check.empty() > 1)
         throw std::runtime_error("Choose only one check mode");
     if (options.no_lyrics && !options.lyrics.empty()) throw std::runtime_error("Choose --lyrics or --no-lyrics");
@@ -155,6 +166,9 @@ Options parse(int argc, char** argv) {
     const bool check_mode = options.inspect || options.audio_check || !options.render_check.empty() || !options.compositor_check.empty();
     if (options.save_offset && (!options.explicit_offset || check_mode || !options.frame_report.empty() || !options.preset.empty()))
         throw std::runtime_error("--save-offset needs --offset-ms and no check, preset, or report options");
+    if (options.entries.size() > 1 && (check_mode || options.save_offset || !options.frame_report.empty() ||
+                                       !options.lyrics.empty()))
+        throw std::runtime_error("Several bundles play only interactively, without --lyrics, --frame-report or --save-offset");
     if (check_mode && (options.fullscreen || !options.frame_report.empty()))
         throw std::runtime_error("--fullscreen and --frame-report apply to interactive playback only");
     if (!options.frame_report.empty() && options.exit_after <= 0) throw std::runtime_error("--frame-report requires --exit-after");
@@ -162,6 +176,64 @@ Options parse(int argc, char** argv) {
     if (options.seek_every > 0 && options.frame_report.empty()) throw std::runtime_error("--seek-every requires --frame-report");
     return options;
 }
+// One playable recording: its bundle, the decoded audio checked against it, and its lyrics.
+struct Recording {
+    harmonic::Bundle bundle;
+    std::vector<float> audio;
+    std::optional<harmonic::Lyrics> lyrics;
+};
+
+std::unique_ptr<Recording> load_recording(const Entry& entry, const Options& options, bool check_mode) {
+    auto recording = std::make_unique<Recording>();
+    auto& bundle = recording->bundle;
+    bundle = harmonic::load_bundle(entry.manifest, entry.audio);
+    std::cout << "🔵 Decoding " << bundle.audio_path.filename().string() << "...\n";
+    recording->audio = harmonic::decode_audio(bundle.audio_path);
+    const auto& audio = recording->audio;
+    if (static_cast<std::int64_t>(audio.size() / harmonic::channels) != bundle.sample_count)
+        throw std::runtime_error("Decoded sample count differs from the analysis; regenerate the bundle with the current FFmpeg");
+    if (harmonic::sha256(audio.data(), audio.size() * sizeof(float)) != bundle.manifest["source"]["pcm_sha256"].asString())
+        throw std::runtime_error("Decoded PCM differs from the analyzer; regenerate with this FFmpeg version");
+    std::cout << "🟢 Validated " << bundle.duration() << "s, " << bundle.rms.size() << " feature frames, "
+              << bundle.bands << " bands; source, artifact, and decoded PCM checksums match.\n";
+    // An explicit --lyrics must load. The recording's own lyrics are optional: a missing
+    // file is silent and a broken one a warning, so lyrics never stop playback. Check modes
+    // read only --lyrics, so a saved lyrics file cannot change their output.
+    const auto source_sha256 = bundle.manifest["source"]["sha256"].asString();
+    auto& lyrics = recording->lyrics;
+    if (!options.lyrics.empty()) {
+        lyrics = harmonic::load_lyrics(options.lyrics, source_sha256, bundle.sample_count);
+    } else if (!options.no_lyrics && !check_mode && !options.save_offset) {
+        try {
+            const auto path = harmonic::lyrics_directory() / (source_sha256 + ".json");
+            if (std::filesystem::exists(path)) lyrics = harmonic::load_lyrics(path, source_sha256, bundle.sample_count);
+        } catch (const std::exception& error) {
+            std::cerr << "🟡 Playing without lyrics: " << error.what() << '\n';
+        }
+    }
+    if (lyrics)
+        std::cout << "🟢 Lyrics: " << lyrics->lines.size() << " lines, offset " << lyrics->offset_ms << " ms ("
+                  << lyrics->path.string() << ")\n";
+    return recording;
+}
+
+// The first entry from `index` on, stepping by `step`, that loads; failures are skipped
+// with a warning. Index -1 and no recording when none loads.
+struct Loaded {
+    std::ptrdiff_t index = -1;
+    std::unique_ptr<Recording> recording;
+};
+Loaded load_from(const Options& options, std::ptrdiff_t index, int step) {
+    for (; index >= 0 && index < static_cast<std::ptrdiff_t>(options.entries.size()); index += step) {
+        try {
+            return {index, load_recording(options.entries[index], options, false)};
+        } catch (const std::exception& error) {
+            std::cerr << "🟡 Skipping " << options.entries[index].manifest.string() << ": " << error.what() << '\n';
+        }
+    }
+    return {};
+}
+
 void check(bool result, const char* operation) {
     if (!result) throw std::runtime_error(std::string(operation) + ": " + SDL_GetError());
 }
@@ -224,36 +296,22 @@ int main(int argc, char** argv) {
             std::cout << "Harmonic " << HARMONIC_VERSION << '\n';
             return 0;
         }
-        const auto bundle = harmonic::load_bundle(options.manifest, options.audio);
-        std::cout << "🔵 Decoding " << bundle.audio_path.filename().string() << "...\n";
-        const auto audio = harmonic::decode_audio(bundle.audio_path);
-        if (static_cast<std::int64_t>(audio.size() / harmonic::channels) != bundle.sample_count)
-            throw std::runtime_error("Decoded sample count differs from the analysis; regenerate the bundle with the current FFmpeg");
-        if (harmonic::sha256(audio.data(), audio.size() * sizeof(float)) != bundle.manifest["source"]["pcm_sha256"].asString())
-            throw std::runtime_error("Decoded PCM differs from the analyzer; regenerate with this FFmpeg version");
-        std::cout << "🟢 Validated " << bundle.duration() << "s, " << bundle.rms.size() << " feature frames, "
-                  << bundle.bands << " bands; source, artifact, and decoded PCM checksums match.\n";
-        // An explicit --lyrics must load. The recording's own lyrics are optional: a missing
-        // file is silent and a broken one a warning, so lyrics never stop playback. Check modes
-        // read only --lyrics, so a saved lyrics file cannot change their output.
         const bool check_mode = options.inspect || options.audio_check || !options.render_check.empty() ||
                                 !options.compositor_check.empty();
-        const auto source_sha256 = bundle.manifest["source"]["sha256"].asString();
-        std::optional<harmonic::Lyrics> lyrics;
-        if (!options.lyrics.empty()) {
-            lyrics = harmonic::load_lyrics(options.lyrics, source_sha256, bundle.sample_count);
-        } else if (!options.no_lyrics && !check_mode && !options.save_offset) {
-            try {
-                const auto path = harmonic::lyrics_directory() / (source_sha256 + ".json");
-                if (std::filesystem::exists(path)) lyrics = harmonic::load_lyrics(path, source_sha256, bundle.sample_count);
-            } catch (const std::exception& error) {
-                std::cerr << "🟡 Playing without lyrics: " << error.what() << '\n';
-            }
+        // One bundle must load. In a list, one that fails is skipped; the list fails only when none loads.
+        const bool playlist = options.entries.size() > 1;
+        std::ptrdiff_t index = 0;
+        std::unique_ptr<Recording> current;
+        if (!playlist) {
+            current = load_recording(options.entries[0], options, check_mode);
+        } else {
+            auto first = load_from(options, 0, 1);
+            if (!first.recording) throw std::runtime_error("None of the bundles could be played");
+            index = first.index;
+            current = std::move(first.recording);
         }
-        if (lyrics)
-            std::cout << "🟢 Lyrics: " << lyrics->lines.size() << " lines, offset " << lyrics->offset_ms << " ms ("
-                      << lyrics->path.string() << ")\n";
         if (options.inspect) {
+            const auto& bundle = current->bundle;
             if (!bundle.sources.empty()) {
                 Json::Value diagnostics;
                 for (const auto& source : bundle.sources) {
@@ -289,6 +347,9 @@ int main(int argc, char** argv) {
         check(SDL_Init(video_check ? SDL_INIT_VIDEO : (options.audio_check || options.save_offset ? SDL_INIT_AUDIO : SDL_INIT_AUDIO | SDL_INIT_VIDEO)), "Initialize SDL");
         struct QuitSDL { ~QuitSDL() { SDL_Quit(); } } quit;
         if (video_check) {
+            const auto& bundle = current->bundle;
+            const auto& audio = current->audio;
+            const auto& lyrics = current->lyrics;
             harmonic::Renderer renderer(1280, 720, true);
             if (!renderer.font_file().empty()) std::cout << "🔵 Text font: " << renderer.font_file() << '\n';
             if (lyrics) renderer.set_lyrics(&*lyrics, lyrics->offset_ms / 1000, "");
@@ -316,9 +377,9 @@ int main(int argc, char** argv) {
             std::cout << "🟢 Rendered " << options.render_check << '\n';
             return 0;
         }
-        harmonic::Transport transport(audio);
-        if (options.audio_check) { audio_check(transport); return 0; }
-        const auto device = transport.device_key();
+        auto transport = std::make_unique<harmonic::Transport>(current->audio);
+        if (options.audio_check) { audio_check(*transport); return 0; }
+        const auto device = transport->device_key();
         std::filesystem::path calibration_file;
         std::optional<double> saved_ms;
         try {
@@ -347,7 +408,7 @@ int main(int argc, char** argv) {
         renderer.set_raw_sources(raw_sources);
         std::unique_ptr<harmonic::PresetRenderer> preset;
         if (!options.preset.empty()) {
-            preset = std::make_unique<harmonic::PresetRenderer>(audio, options.preset, options.textures);
+            preset = std::make_unique<harmonic::PresetRenderer>(current->audio, options.preset, options.textures);
             const auto title = "Harmonic / " + options.preset.stem().string();
             SDL_SetWindowTitle(renderer.window(), title.c_str());
         }
@@ -370,8 +431,9 @@ int main(int argc, char** argv) {
         };
         update_offset_label();
         bool show_lyrics = true;
-        double lyrics_offset = lyrics ? lyrics->offset_ms / 1000 : 0;
+        double lyrics_offset = current->lyrics ? current->lyrics->offset_ms / 1000 : 0;
         auto update_lyrics = [&] {
+            auto& lyrics = current->lyrics;
             if (!lyrics || !show_lyrics) { renderer.set_lyrics(nullptr, 0, ""); return; }
             renderer.set_lyrics(&*lyrics, lyrics_offset, same_ms(lyrics_offset * 1000, lyrics->offset_ms) ? "" : "UNSAVED");
         };
@@ -381,6 +443,7 @@ int main(int argc, char** argv) {
             update_lyrics();
         };
         auto save_lyrics_offset = [&] {
+            auto& lyrics = current->lyrics;
             if (!lyrics) return;
             try {
                 harmonic::save_lyrics_offset(*lyrics, lyrics_offset * 1000);
@@ -396,35 +459,35 @@ int main(int argc, char** argv) {
             if (preset && view != harmonic::Renderer::View::graphs) {
                 int width = 0, height = 0;
                 SDL_GetWindowSizeInPixels(renderer.window(), &width, &height);
-                if (width > 0 && height > 0) preset->draw(std::clamp(position + offset, 0.0, bundle.duration()), width, height);
+                if (width > 0 && height > 0) preset->draw(std::clamp(position + offset, 0.0, current->bundle.duration()), width, height);
             }
         };
         auto reset_preset = [&] {
             if (!preset) return;
-            const bool playing = !transport.paused();
-            if (playing) transport.pause();
+            const bool playing = !transport->paused();
+            if (playing) transport->pause();
             preset->reset();
-            prepare_preset(transport.position());
-            if (playing) transport.resume();
+            prepare_preset(transport->position());
+            if (playing) transport->resume();
         };
         std::unique_ptr<harmonic::FrameTimer> timer;
         if (!options.frame_report.empty()) timer = std::make_unique<harmonic::FrameTimer>();
         auto seek_now = [&](double seconds) {
-            if (!preset) { transport.seek(seconds); return; }
+            if (!preset) { transport->seek(seconds); return; }
             // Compile/reset feedback while the audio clock is held, so startup
             // and seeks do not play past a still-compiling first preset frame.
-            const bool playing = !transport.paused();
-            if (playing) transport.pause();
-            transport.seek(seconds);
+            const bool playing = !transport->paused();
+            if (playing) transport->pause();
+            transport->seek(seconds);
             reset_preset();
-            if (playing) transport.resume();
+            if (playing) transport->resume();
         };
         auto seek = [&](double seconds) {
             if (!timer) { seek_now(seconds); return; }
-            const double from = transport.position();
+            const double from = transport->position();
             const Uint64 requested = SDL_GetTicksNS();
             seek_now(seconds);
-            timer->seek(requested, SDL_GetTicksNS(), from, transport.position());
+            timer->seek(requested, SDL_GetTicksNS(), from, transport->position());
         };
         auto set_offset = [&](double seconds) { offset = seconds; reset_preset(); update_offset_label(); };
         auto save_offset = [&] {
@@ -439,15 +502,63 @@ int main(int argc, char** argv) {
                 std::cerr << "🔴 Offset not saved: " << error.what() << '\n';
             }
         };
+        // A list loads the next recording in the background while one plays.
+        std::future<Loaded> upcoming;
+        auto prepare_next = [&] {
+            if (playlist) upcoming = std::async(std::launch::async, load_from, std::cref(options), index + 1, 1);
+        };
+        auto update_position_label = [&] {
+            if (!playlist) return;
+            const auto label = std::to_string(index + 1) + " / " + std::to_string(options.entries.size());
+            renderer.set_playlist_label(label);
+            std::cout << "🔵 Playing " << label << ": " << current->bundle.audio_path.filename().string() << std::endl;
+        };
+        // The transport and preset read the recording's audio, so they go before it does.
+        auto switch_to = [&](Loaded loaded) {
+            transport.reset();
+            const bool had_preset = preset != nullptr;
+            preset.reset();
+            index = loaded.index;
+            current = std::move(loaded.recording);
+            transport = std::make_unique<harmonic::Transport>(current->audio);
+            if (had_preset) preset = std::make_unique<harmonic::PresetRenderer>(current->audio, options.preset, options.textures);
+            lyrics_offset = current->lyrics ? current->lyrics->offset_ms / 1000 : 0;
+            update_lyrics();
+            update_position_label();
+            seek(0);
+            transport->resume();
+        };
+        auto next = [&] {
+            if (!upcoming.valid()) return false;
+            auto loaded = upcoming.get();
+            if (!loaded.recording) return false;  // nothing after this one loads
+            switch_to(std::move(loaded));
+            prepare_next();
+            return true;
+        };
+        auto previous = [&] {
+            if (!playlist) return;
+            auto loaded = load_from(options, index - 1, -1);
+            if (!loaded.recording) { seek(0); return; }
+            if (upcoming.valid()) upcoming.wait();  // the background load must not outlive what it reads
+            std::promise<Loaded> again;
+            again.set_value({index, std::move(current)});  // the recording left becomes the next one
+            transport.reset();
+            preset.reset();
+            upcoming = again.get_future();
+            switch_to(std::move(loaded));
+        };
+        update_position_label();
         seek(options.start);
-        transport.resume();
+        transport->resume();
+        prepare_next();
         const Uint64 started = SDL_GetTicksNS();
         int scripted_seeks = 0;
         auto toggle = [&] {
-            if (transport.paused()) {
-                if (transport.position() >= transport.duration()) seek(0);
-                transport.resume();
-            } else transport.pause();
+            if (transport->paused()) {
+                if (transport->position() >= transport->duration()) seek(0);
+                transport->resume();
+            } else transport->pause();
         };
         while (running) {
             SDL_Event event;
@@ -458,8 +569,10 @@ int main(int argc, char** argv) {
                     switch (event.key.key) {
                     case SDLK_ESCAPE: running = false; break;
                     case SDLK_SPACE: toggle(); break;
-                    case SDLK_LEFT: seek(transport.position() - step); break;
-                    case SDLK_RIGHT: seek(transport.position() + step); break;
+                    case SDLK_LEFT: seek(transport->position() - step); break;
+                    case SDLK_RIGHT: seek(transport->position() + step); break;
+                    case SDLK_PAGEDOWN: next(); break;
+                    case SDLK_PAGEUP: previous(); break;
                     case SDLK_HOME: seek(0); break;
                     case SDLK_R:
                         residuals = !residuals;
@@ -495,28 +608,29 @@ int main(int argc, char** argv) {
                     SDL_GetWindowSize(renderer.window(), &width, &height);
                     const float x = event.button.x - harmonic::Renderer::timeline_left, y = event.button.y;
                     if (x >= 0 && x <= width - 2 * harmonic::Renderer::timeline_left && y >= 470 && y <= 605)
-                        seek(x / (width - 2 * harmonic::Renderer::timeline_left) * bundle.duration());
+                        seek(x / (width - 2 * harmonic::Renderer::timeline_left) * current->bundle.duration());
                     else if (y >= 625 && y <= 663) {
                         if (x >= 0 && x <= 118) toggle();
                         else if (x >= 132 && x <= 258) seek(0);
                         else if (x >= 272 && x <= 466) relative = !relative;
                     }
                 }
-                if (event.type == SDL_EVENT_AUDIO_DEVICE_REMOVED && !event.adevice.recording && !transport.paused())
-                    transport.pause();
+                if (event.type == SDL_EVENT_AUDIO_DEVICE_REMOVED && !event.adevice.recording && !transport->paused())
+                    transport->pause();
             }
             if (timer && options.seek_every > 0 &&
                 static_cast<double>(SDL_GetTicksNS() - started) / 1e9 >= options.seek_every * (scripted_seeks + 1)) {
                 // Deterministic targets spread over the recording, away from its end.
                 ++scripted_seeks;
-                seek(std::fmod(options.start + 23.0 * scripted_seeks, std::max(1.0, bundle.duration() - 1)));
+                seek(std::fmod(options.start + 23.0 * scripted_seeks, std::max(1.0, current->bundle.duration() - 1)));
             }
-            const double position = transport.position();
-            if (position >= transport.duration() && !transport.paused()) transport.pause();
-            if (!transport.error().empty()) throw std::runtime_error("Audio callback: " + transport.error());
-            if (timer) timer->begin(SDL_GetTicksNS(), position, transport.queued_frames());
+            // At the end, the next recording in a list starts; otherwise playback pauses.
+            if (transport->position() >= transport->duration() && !transport->paused() && !next()) transport->pause();
+            const double position = transport->position();
+            if (!transport->error().empty()) throw std::runtime_error("Audio callback: " + transport->error());
+            if (timer) timer->begin(SDL_GetTicksNS(), position, transport->queued_frames());
             prepare_preset(position);
-            renderer.draw(bundle, position, transport.paused(), offset, relative, view);
+            renderer.draw(current->bundle, position, transport->paused(), offset, relative, view);
             if (timer) timer->drawn(SDL_GetTicksNS());
             SDL_GL_SwapWindow(renderer.window());
             if (timer) timer->swapped(SDL_GetTicksNS());
@@ -526,8 +640,8 @@ int main(int argc, char** argv) {
         if (timer) {
             Json::Value context;
             context["player_version"] = HARMONIC_VERSION;
-            context["manifest"] = std::filesystem::absolute(options.manifest).string();
-            context["source_sha256"] = bundle.manifest["source"]["sha256"];
+            context["manifest"] = std::filesystem::absolute(options.entries[0].manifest).string();
+            context["source_sha256"] = current->bundle.manifest["source"]["sha256"];
             context["view"] = view_name(view);
             context["preset"] = preset ? Json::Value(std::filesystem::absolute(options.preset).string()) : Json::Value();
             context["preset_sha256"] = preset ? Json::Value(harmonic::sha256_file(options.preset)) : Json::Value();
@@ -553,7 +667,7 @@ int main(int argc, char** argv) {
             auto& output = context["audio"];
             output["driver"] = SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "";
             output["sample_rate"] = harmonic::sample_rate;
-            output["device_buffer_seconds"] = transport.buffer_seconds();
+            output["device_buffer_seconds"] = transport->buffer_seconds();
             output["device"] = device;
             context["offset"]["initial_ms"] = initial_offset_ms;
             context["offset"]["final_ms"] = offset * 1000;

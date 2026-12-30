@@ -289,6 +289,47 @@ class NativeIntegrationTests(unittest.TestCase):
         self.assertNotIn("Text font: ", output)
         self.assertTrue(frame.startswith(b"P6"))
 
+    def second_bundle(self) -> Path:
+        audio = self.root / "second tone.wav"
+        rate = 48000
+        tone = (9000 * np.sin(2 * np.pi * 660 * np.arange(rate) / rate)).astype("<i2")
+        with wave.open(str(audio), "wb") as handle:
+            handle.setnchannels(1)
+            handle.setsampwidth(2)
+            handle.setframerate(rate)
+            handle.writeframes(tone.tobytes())
+        with contextlib.redirect_stdout(io.StringIO()):
+            return analyze(audio, self.root / "second bundle")
+
+    def test_a_list_plays_in_turn_and_skips_what_does_not_load(self):
+        second = self.second_bundle()
+        missing = self.root / "missing bundle"
+        result = self.invoke(str(missing), str(second), "--exit-after", "3.5", interactive=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"Skipping {missing}", result.stderr)
+        self.assertIn("Playing 1 / 3: source with spaces.wav", result.stdout)
+        # The 2 s first recording ends and the list moves past the missing one to the third.
+        self.assertIn("Playing 3 / 3: second tone.wav", result.stdout)
+
+    def test_list_options_are_validated(self):
+        second = str(self.second_bundle())
+        for arguments, message in ((("--inspect", second), "play only interactively"),
+                                   ((second, "--audio", str(self.audio), "--audio", str(self.audio)), "once"),
+                                   ((second, "--lyrics", "x.json"), "play only interactively")):
+            with self.subTest(arguments):
+                result = self.invoke(*arguments)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+        audio_first = subprocess.run([str(PLAYER), "--audio", str(self.audio), str(self.manifest_path)],
+                                     text=True, capture_output=True, timeout=20)
+        self.assertIn("follows the bundle", audio_first.stderr)
+        none = self.invoke(str(self.root / "missing"), "--exit-after", "0.2", interactive=True)
+        self.assertEqual(none.returncode, 0, none.stderr)
+        broken = subprocess.run([str(PLAYER), str(self.root / "a"), str(self.root / "b")], text=True,
+                                capture_output=True, timeout=20, env=dict(os.environ, SDL_AUDIODRIVER="dummy"))
+        self.assertNotEqual(broken.returncode, 0)
+        self.assertIn("None of the bundles could be played", broken.stderr)
+
     def test_playback_finds_its_lyrics_and_survives_broken_ones(self):
         report = str(self.root / "frames.json")
         path = self.write_lyrics(self.lyrics_document())

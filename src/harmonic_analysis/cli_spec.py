@@ -427,17 +427,21 @@ PLAY = Command(
     "play", "Find a recording in the catalog and play it",
     usage=("harmonic play [QUERY ...] [switches] [-- PLAYER SWITCHES]",),
     description="Matches every QUERY word, case ignored, against the artist, title and album tags and "
-                "the file names of the recordings in the catalog. One match plays; several open fzf on a "
-                "terminal, or are listed (exit 2) elsewhere. The newest bundle that exists is played with "
-                "the first known audio path that exists; the player checks that the audio still matches "
-                "the bundle. Words after -- go to the player (harmonic player --help).",
+                "the file names of the recordings in the catalog. One match plays. Several open fzf on a "
+                "terminal, where Tab marks several to play in turn; elsewhere they are listed (exit 2) "
+                "unless --all plays them all. The newest bundle that exists is played with the first known "
+                "audio path that exists; the player checks that the audio still matches the bundle, and "
+                "a recording that cannot be played is skipped in a list. Words after -- go to the player "
+                "(harmonic player --help).",
     arguments=(Arg("QUERY", "Words to match; none matches every recording", many=True, optional=True),),
-    switches=(Switch("--dry-run", "Print the player command instead of running it", short="-n"),
+    switches=(Switch("--all", "Play every match in turn, in catalog order", short="-a"),
+              Switch("--dry-run", "Print the player command instead of running it", short="-n"),
               _database()),
     examples=(("harmonic play billie jean", "Play Billie Jean from the catalog"),
-              ("harmonic play", "Pick any catalog recording with fzf"),
+              ("harmonic play", "Pick catalog recordings with fzf (Tab marks several)"),
+              ("harmonic play --all", "Play the whole catalog in turn"),
               (f"harmonic play billie -- --preset {PRESET}", "Play it with a MilkDrop preset"),
-              ("harmonic play billie -n", "Show the player command without playing")),
+),
     see_also=("harmonic catalog", "harmonic player", "harmonic lyrics"),
 )
 
@@ -447,12 +451,16 @@ PLAYER = Command(
                 "arrows seek 5 s (Shift: 30 s); Home restart; N absolute/normalized scale; R targets/residuals; "
                 "G gated/raw sources; V preset/graphs view; comma/period offset -/+10 ms; Backspace reset offset; "
                 "S save the offset for this output device; L show/hide lyrics; [ and ] move lyrics -/+100 ms; "
-                "Shift+L save the lyric offset; click the track envelope to seek; Escape quit. Lyrics are "
+                "Shift+L save the lyric offset; Page Down/Page Up next/previous recording; click the track "
+                "envelope to seek; Escape quit. Several bundles play in turn, each followed by its own "
+                "--audio when it was relocated; the next one loads while one plays. Lyrics are "
                 "found by the recording's hash (harmonic lyrics import); check modes use only --lyrics.",
-    arguments=(Arg("BUNDLE", "Analysis bundle directory or its manifest.json", type="path", complete="file"),),
+    usage=("harmonic player BUNDLE [--audio=PATH] [BUNDLE [--audio=PATH] ...] [switches]",),
+    arguments=(Arg("BUNDLE", "Analysis bundle directory or its manifest.json; several play in turn",
+                   type="path", complete="file", many=True),),
     switches=(
-        Switch("--audio", "Relocated original audio; its checksum must match", value="PATH", type="path",
-               complete="file"),
+        Switch("--audio", "Relocated audio of the bundle before it; its checksum must match", value="PATH",
+               type="path", complete="file"),
         Switch("--preset", "A local projectM preset behind the graphs", value="FILE", type="path", complete="file"),
         Switch("--textures", "Preset texture directory; repeatable", value="PATH", type="path", complete="dir",
                repeat=True),

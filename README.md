@@ -231,6 +231,7 @@ Controls:
 | Show/hide lyrics | L |
 | Move lyrics earlier/later by 100 ms | `[` / `]` |
 | Save the lyric offset for this recording | Shift+L |
+| Next/previous recording in a list | Page Down / Page Up |
 | Quit | Escape or close the window |
 
 Positive synchronization offset reads features and preset PCM ahead of the displayed audio time.
@@ -307,17 +308,28 @@ Play a catalog recording by name:
 .venv/bin/harmonic play billie jean
 .venv/bin/harmonic play billie -- --preset FILE --start 30
 .venv/bin/harmonic play billie -n
+.venv/bin/harmonic play --all
 ```
 
 `harmonic play` matches every word, case ignored, against the artist, title and
 album tags and the file names of the catalog's recordings. One match plays.
-Several open fzf on a terminal; elsewhere they are listed and the command exits 2.
+Several open fzf on a terminal, where Tab marks several to play in turn;
+elsewhere they are listed and the command exits 2, unless `--all` plays them all.
 It plays the newest registered bundle that still exists with the first known
 audio path that still exists, and the player checks that the audio matches the
 bundle before playing. Words after `--` go to the player; `-n` prints the
 player command instead of running it. Only the catalog is read, so matching is
 instant; SAM bundles are not in the catalog yet and are played with
 `harmonic player` directly.
+
+The player itself takes several bundles, each followed by its own `--audio`
+when it was relocated (`harmonic-player A --audio a.mp3 B C`), and plays them
+in turn. While one plays, the next is loaded and verified in the background;
+at its end the next one starts, and Page Down / Page Up move through the list
+(the header shows `TRACK 2 / 5`). A bundle that fails to load is skipped with
+a warning; the list fails only when none loads. Device and feature offsets
+carry over; each recording brings its own lyrics. Check modes, `--lyrics`,
+`--frame-report` and `--save-offset` take one bundle.
 
 The CLI is also available as `.venv/bin/python -m harmonic_analysis.catalog`.
 Place `--database` before the subcommand. JSON results go to stdout and progress

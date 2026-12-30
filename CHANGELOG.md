@@ -5,6 +5,23 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-29
+
+### Added
+
+- The player plays several bundles in turn (`harmonic-player A [--audio PATH] B ...`): the next
+  recording is loaded and verified in the background, starts when one ends, and Page Down /
+  Page Up move through the list, shown as `TRACK 2 / 5` in the header. A bundle that fails to
+  load is skipped with a warning.
+- `harmonic play`: Tab in fzf marks several recordings to play in turn (in list order), and
+  `-a`/`--all` plays every match without a picker.
+
+### Changed
+
+- The player's `--audio` now belongs to the bundle before it; giving it before any bundle, or
+  twice for one bundle, is an error. Check modes, `--lyrics`, `--frame-report` and
+  `--save-offset` take one bundle.
+
 ## [0.34.0] - 2026-12-29
 
 ### Added
@@ -1202,7 +1219,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.34.0...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.35.0...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1283,3 +1300,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.32.0]: https://github.com/njhoffman/harmonic/tree/v0.32.0
 [0.33.0]: https://github.com/njhoffman/harmonic/tree/v0.33.0
 [0.34.0]: https://github.com/njhoffman/harmonic/tree/v0.34.0
+[0.35.0]: https://github.com/njhoffman/harmonic/tree/v0.35.0

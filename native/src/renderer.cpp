@@ -268,6 +268,8 @@ void Renderer::draw(const Bundle& bundle, double seconds, bool paused, double of
         (view == View::combined ? "/ PROJECTM + GRAPHS" : "/ PROJECTM"), 1.5f, 0.43f, 0.56f, 0.65f);
     unicode_text(left, 63, bundle.audio_path.stem().string(), 21, span - 240, 0.85f, 0.9f, 0.94f);
     text(width - 240, 70, time_text(seconds) + " / " + time_text(bundle.duration()), 2, 0.25f, 0.88f, 0.75f);
+    if (!playlist_label_.empty())
+        text(width - 240, 38, "TRACK " + playlist_label_ + "  PGUP/PGDN", 1.3f, 0.43f, 0.56f, 0.65f);
     const double feature_time = std::clamp(seconds + offset, 0.0, static_cast<double>(bundle.sample_count - 1) / sample_rate);
     const float rms = bundle.interpolate(bundle.rms, feature_time);
     const float peak = bundle.interpolate(bundle.peak, feature_time);

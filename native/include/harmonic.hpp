@@ -156,6 +156,8 @@ public:
     // Shown after the offset readout: where the current offset came from.
     void set_offset_label(std::string value) { offset_label_ = std::move(value); }
     // Lyrics drawn in the footer; nullptr hides them. Offset in seconds; label as for the feature offset.
+    // "2 / 5" while a list plays; empty for one recording.
+    void set_playlist_label(std::string value) { playlist_label_ = std::move(value); }
     // The font file for Unicode text, or empty when the pixel font stands in.
     std::string font_file() const { return font_ ? font_->primary_file() : ""; }
     void set_lyrics(const Lyrics* lyrics, double offset, std::string label) {
@@ -192,6 +194,7 @@ private:
     const Lyrics* lyrics_ = nullptr;
     double lyrics_offset_ = 0;
     std::string lyrics_label_;
+    std::string playlist_label_;
     std::vector<Vertex> vertices_;
 };
 

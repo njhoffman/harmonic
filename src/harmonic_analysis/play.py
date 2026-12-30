@@ -50,14 +50,16 @@ def label(track: dict) -> str:
     return f"{display_title(track)}  ({int(seconds // 60)}:{int(seconds % 60):02d})  {track['source_sha256'][:12]}"
 
 
-def choose(candidates: list[dict]) -> dict | None:
-    """One recording picked with fzf; None when cancelled."""
+def choose(candidates: list[dict]) -> list[dict]:
+    """The recordings picked with fzf (Tab marks several), in list order; empty when cancelled."""
     lines = "\n".join(f"{index}\t{label(track)}" for index, track in enumerate(candidates))
-    result = subprocess.run(["fzf", "--delimiter=\t", "--with-nth=2..", "--prompt=play> ", "--no-multi"],
+    result = subprocess.run(["fzf", "--delimiter=\t", "--with-nth=2..", "--prompt=play> ", "--multi",
+                             "--header=Enter plays; Tab marks several to play in turn"],
                             input=lines, text=True, stdout=subprocess.PIPE)
-    if result.returncode != 0 or not result.stdout.strip():
-        return None
-    return candidates[int(result.stdout.split("\t", 1)[0])]
+    if result.returncode != 0:
+        return []
+    picked = sorted({int(line.split("\t", 1)[0]) for line in result.stdout.splitlines() if line.strip()})
+    return [candidates[index] for index in picked]
 
 
 def interactive() -> bool:
@@ -71,23 +73,39 @@ def run(arguments: argparse.Namespace) -> int:
         if not candidates:
             raise ValueError(f"no recording in {arguments.database} matches {' '.join(arguments.query or [])!r} "
                              "(harmonic catalog list shows them)")
-        if len(candidates) > 1:
+        if "--audio" in arguments.player_arguments:
+            raise ValueError("harmonic play gives the player each recording's --audio itself")
+        if len(candidates) > 1 and not arguments.all:
             if not interactive():
-                print(f"🟡 {len(candidates)} recordings match; add words to choose one:", file=sys.stderr)
+                print(f"🟡 {len(candidates)} recordings match; add words to choose one, or --all to play "
+                      "them in turn:", file=sys.stderr)
                 for track in candidates:
                     print(f"   {label(track)}", file=sys.stderr)
                 return 2
-            picked = choose(candidates)
-            if picked is None:
+            candidates = choose(candidates)
+            if not candidates:
                 return 130
-            candidates = [picked]
-        bundle, audio = playable(candidates[0])
-        words = [str(bundle), "--audio", str(audio), *arguments.player_arguments]
+        # A list skips a recording whose files are gone; a single recording is an error.
+        words, chosen = [], []
+        for track in candidates:
+            try:
+                bundle, audio = playable(track)
+            except ValueError as error:
+                if len(candidates) == 1:
+                    raise
+                print(f"🟡 Skipping {error}", file=sys.stderr)
+                continue
+            words += [str(bundle), "--audio", str(audio)]
+            chosen.append(track)
+        if not chosen:
+            raise ValueError("none of the matching recordings can be played")
+        words += arguments.player_arguments
         if arguments.dry_run:
             print(shlex.join(["harmonic", "player", *words]))
             return 0
         from .command import run_player
-        print(f"🔵 {label(candidates[0])}", file=sys.stderr)
+        for number, track in enumerate(chosen, 1):
+            print(f"🔵 {f'{number}. ' if len(chosen) > 1 else ''}{label(track)}", file=sys.stderr)
         return run_player(words)
     except (OSError, ValueError) as error:
         print(f"🔴 harmonic play: {error}", file=sys.stderr)

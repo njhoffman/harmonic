@@ -135,6 +135,8 @@ _harmonic_catalog_list() {
 }
 _harmonic_play() {
   _arguments -s -S \
+    '(--all -a)--all[Play every match in turn, in catalog order]' \
+    '(--all -a)-a[Play every match in turn, in catalog order]' \
     '(--dry-run -n)--dry-run[Print the player command instead of running it]' \
     '(--dry-run -n)-n[Print the player command instead of running it]' \
     '--database=[SQLite catalog]:FILE:_files' \
@@ -494,7 +496,7 @@ _harmonic_web_serve() {
 }
 _harmonic_player() {
   _arguments -s -S \
-    '--audio=[Relocated original audio; its checksum must match]:PATH:_files' \
+    '--audio=[Relocated audio of the bundle before it; its checksum must match]:PATH:_files' \
     '--preset=[A local projectM preset behind the graphs]:FILE:_files' \
     '*--textures=[Preset texture directory; repeatable]:PATH:_files -/' \
     '--view=[What the window shows]:MODE:_harmonic_player_view' \
@@ -519,7 +521,7 @@ _harmonic_player() {
     '(- *)-h[Show help (also harmonic help COMMAND)]' \
     '(- *)--version[Print the version]' \
     '(- *)-v[Print the version]' \
-    '1:BUNDLE:_files' \
+    '*:BUNDLE:_files' \
     && return 0
   return 1
 }

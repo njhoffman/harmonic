@@ -84,6 +84,37 @@ class PlayTests(unittest.TestCase):
                 patch.object(play.subprocess, "run", return_value=cancelled):
             self.assertEqual(self.run_play("jean")[0], 130)
 
+    def test_marked_recordings_play_in_list_order(self):
+        picked = subprocess.CompletedProcess([], 0, stdout="1\tJean Genie\n0\tBillie Jean\n")
+        with patch.object(play, "interactive", return_value=True), \
+                patch.object(play.subprocess, "run", return_value=picked) as fzf:
+            status, out, _ = self.run_play("jean", "-n")
+        self.assertEqual(status, 0)
+        self.assertIn("--multi", fzf.call_args.args[0])
+        self.assertLess(out.index("a-bundle-0"), out.index("b-bundle-0"))
+        self.assertEqual(out.count("--audio"), 2)
+
+    def test_all_plays_every_match_and_skips_missing_files(self):
+        with patch.object(play, "interactive", return_value=False):
+            status, out, _ = self.run_play("--all", "-n")
+        self.assertEqual(status, 0)
+        self.assertEqual([word for word in out.split() if word.endswith("manifest.json")],
+                         [str(self.root / f"{key}-bundle-0" / "manifest.json") for key in "abc"])
+        (self.root / "genie.flac").unlink()
+        status, out, err = self.run_play("-a", "jean", "-n")
+        self.assertEqual(status, 0)
+        self.assertIn("Skipping Someone Else - Jean Genie Cover", err)
+        self.assertEqual(out.count("--audio"), 1)
+        (self.root / "Billie Jean.mp3").unlink()
+        status, _, err = self.run_play("-a", "jean", "-n")
+        self.assertEqual(status, 1)
+        self.assertIn("none of the matching recordings", err)
+
+    def test_the_player_audio_switch_is_refused(self):
+        status, _, err = self.run_play("field", "--", "--audio", "x.mp3")
+        self.assertEqual(status, 1)
+        self.assertIn("--audio itself", err)
+
     def test_missing_files_and_no_match_are_errors(self):
         status, _, err = self.run_play("nothing")
         self.assertEqual(status, 1)
