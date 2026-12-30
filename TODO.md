@@ -331,7 +331,7 @@ Local evidence is ignored by Git. See the
 
 ## Processing
 
-- [~] **Benchmark Stem Fission against SAM Audio** (p2) [test] (added 2026-12-30)
+- [x] **Benchmark Stem Fission against SAM Audio** (p2) [test] (added 2026-12-30) (done 2026-12-30 11:33)
   SAM Audio's weights are unchanged since 2025-12-30 and its repository's
   last commit was in May 2026. Meta's Stem Fission (`facebook/stem-fission`,
   arXiv 2612.27694, MIT code and weights, uploaded 2026-12-24) separates
@@ -351,7 +351,15 @@ Local evidence is ignored by Git. See the
   **Tooling (v0.41.0):** `workers/stem_fission` (pinned env, two-pass worker,
   resumable; weights in data/models/stem-fission), `harmonic stem-fission
   score-musdb` and `compare-musdb`; both scorers now report lag-aligned SDR.
-  Next: the 138-job wide run (about 3.3 h), SAM rescored with SDR, compare.
+  **Result (138 jobs, 16 MUSDB18 test tracks, v1-Small fp16 on the GTX 960,
+  about 79 s per 20 s job, 3 h 0 min):** Stem Fission beats every SAM prompt.
+  Median lag-aligned SDR vocals 16.6 dB (SAM best 5.2), drums 16.4 (7.9),
+  bass 12.9 (1.7), other 12.3 (SAM has no prompt); median gain 0.95-0.98
+  (SAM 0.83-0.92). Absent stems stay silent: 105 of 109 absent cases pass
+  the 0.05 RMS limit (SAM 6 of 145 across its prompts). Not checked: whether
+  Stem Fission's training data includes the MUSDB18 test split (its card does
+  not say), seams across full songs, and listening. Evidence:
+  data/stem-fission/musdb-wide-run/ (results, scores, sam-scores, compare.json).
 - [ ] **Define shared SAM cache and cross-version compatibility** (p2) [feature] (added 2026-11-19)
   Job-local resume validates code and recorded runtime identity. Evaluate
   content-level dependency fingerprints and compatibility across versions before

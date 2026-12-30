@@ -200,7 +200,8 @@ def run_job(job_dir: Path, output: Path, separate: Separate, *, provenance: dict
 
 
 def run(jobs: list[Path], output: Path, separate: Separate, *, provenance: dict, settings: dict,
-        runtime: dict, peak_vram: Callable[[], int | None] = lambda: None, log=print) -> dict:
+        runtime: dict, peak_vram: Callable[[], int | None] = lambda: None,
+        log=lambda message: print(message, flush=True)) -> dict:
     """Run every job that has no report yet; returns counts of done, skipped and total."""
     output.mkdir(parents=True, exist_ok=True)
     pending = [job for job in jobs if not (output / job.name / "report.json").is_file()]
