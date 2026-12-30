@@ -891,6 +891,7 @@ Play a bundle with feature graphs and optional projectM visuals.
 .PP
 .nf
 harmonic player BUNDLE [\-\-audio=PATH] [BUNDLE [\-\-audio=PATH] ...] [switches]
+harmonic player \-\-calibrate [\-\-offset\-ms=MS [\-\-save\-offset]] [\-\-size=WxH] [\-\-fullscreen]
 .fi
 .PP
 Runs the native player, build/harmonic\-player (just build). Controls: Space play/pause; arrows seek 5 s (Shift: 30 s); Home restart; N absolute/normalized scale; R targets/residuals; G gated/raw sources; V change view (graphs, scene controls, preset); P next palette; comma/period offset \-/+10 ms; Backspace reset offset; S save the offset for this output device; L show/hide lyrics; [ and ] move lyrics \-/+100 ms; Shift+L save the lyric offset; Page Down/Page Up next/previous recording; click the track envelope to seek; Escape quit. Several bundles play in turn, each followed by its own \-\-audio when it was relocated; the next one loads while one plays. Lyrics are found by the recording's hash (harmonic lyrics import); check modes use only \-\-lyrics.
@@ -933,6 +934,9 @@ Feature timing offset; positive reads ahead (overrides a saved one)
 .TP
 \fB\-\-save\-offset\fR
 Save \-\-offset\-ms for the current output device and exit
+.TP
+\fB\-\-calibrate\fR
+Flash and click, without a bundle, for harmonic calibrate
 .TP
 \fB\-\-inspect\fR
 Validate the bundle, checksums and native decoding; no devices
@@ -990,6 +994,51 @@ Show what remained after each SAM prompt
 .fi
 .RS 6
 Validate the bundle without opening a window
+.RE
+.PP
+.nf
+  harmonic player \-\-calibrate \-\-fullscreen
+.fi
+.RS 6
+Show the loopback pattern to film for harmonic calibrate
+.RE
+.SS harmonic calibrate
+Measure the audio/picture offset from a film of the player pattern.
+.PP
+.nf
+harmonic calibrate VIDEO [switches]
+.fi
+.PP
+Film harmonic player \-\-calibrate with a phone or camera that records sound, the window filling most of the view and the speakers audible, for 30 s or more. Each flash is timed where the picture turns half white and each click where it reaches half its loudness; the median lag of the clicks behind the flashes, taken off the offset the player applied, is the offset to save. The camera's own sound/picture alignment is part of the measurement: phones keep it within about 10\-20 ms, so compare two recordings. Needs ffmpeg.
+.TP
+\fIVIDEO\fR
+A recording of the pattern, with sound
+.TP
+\fB\-\-applied\-ms=MS\fR
+The \-\-offset\-ms the player ran with (default: 0)
+.TP
+\fB\-\-json\fR
+Write the measurement and every flash/click pair as JSON
+.PP
+.nf
+  harmonic calibrate ~/Videos/calibration.mp4
+.fi
+.RS 6
+Measure the offset and print the one to save
+.RE
+.PP
+.nf
+  harmonic calibrate ~/Videos/check.mp4 \-\-applied\-ms=40
+.fi
+.RS 6
+Check a saved 40 ms offset: the lag should be near 0
+.RE
+.PP
+.nf
+  harmonic calibrate ~/Videos/calibration.mp4 \-\-json
+.fi
+.RS 6
+The measurement with every flash/click pair
 .RE
 .SS harmonic help
 Show the help of a command or a topic.

@@ -255,11 +255,20 @@ Local evidence is ignored by Git. See the
   `--offset-ms N --save-offset` saves one without playing. Frame reports
   record the applied offset and its source. The owner still needs to save a
   value for the Xonar output.
-- [ ] **Measure physical audio/picture offset with a loopback** (p1) [test] (added 2026-11-26)
+- [~] **Measure physical audio/picture offset with a loopback** (p1) [test] (added 2026-11-26)
   Saved offsets are tuned by ear. The frame report adds up reported queues
   only; DAC, sound-server buffering beyond ALSA, and panel latency are
   unmeasured. Add a flash-and-click calibration view, record it with a camera
   or microphone at the desk, and save the result with `--save-offset`.
+  **Tooling (v0.37.0):** `harmonic-player --calibrate` flashes the window and
+  clicks every 8/7 s through the playback clock and swap path, with no saved
+  offset applied; `harmonic calibrate VIDEO [--applied-ms N]` reads a phone
+  film of it and prints the median lag, its spread, and the offset to save
+  (tested on synthetic arrays and ffmpeg-encoded films; no real film yet).
+  **Owner action pending:** film the Xonar output twice (30 s or more,
+  window filling the view), compare the two results, save with
+  `harmonic player --calibrate --offset-ms N --save-offset`, then film once
+  more with `--offset-ms N` and check the lag is near 0 (`--applied-ms N`).
 - [ ] **Accept preset seek latency; revisit with drag-to-scrub** (p3) [perf] (added 2026-11-26)
   Every seek with a preset leaves a 93-110 ms gap before the next presented
   frame (preset reset and first draw while the clock is held; graphs-only seeks

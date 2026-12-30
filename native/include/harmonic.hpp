@@ -269,6 +269,23 @@ std::filesystem::path calibration_path();
 Calibration load_calibration(const std::filesystem::path& path, const std::string& device);
 void save_calibration(const std::filesystem::path& path, const std::string& device, double offset_ms);
 
+// The loopback pattern of `harmonic-player --calibrate`: a white flash and a click
+// that start on the same timeline sample, first at calibration_first_seconds and then
+// every calibration_period_seconds. 8/7 s is no whole number of 24/25/30/50/60 Hz
+// frames, so camera and display frame steps average out over a few events.
+// harmonic calibrate (calibrate.py) reads a recording of it; keep both in step.
+inline constexpr double calibration_first_seconds = 0.5;
+inline constexpr double calibration_period_seconds = 8.0 / 7.0;
+inline constexpr double calibration_flash_seconds = 0.2;
+inline constexpr double calibration_click_seconds = 0.004;
+inline constexpr double calibration_click_hz = 2000;
+inline constexpr double calibration_click_amplitude = 0.5;
+inline constexpr double calibration_length_seconds = 60;  // then it starts over
+// Interleaved stereo PCM at sample_rate: silence with one click per event.
+std::vector<float> calibration_audio();
+// Whether the screen is white at this timeline position.
+bool calibration_flash(double seconds);
+
 // Records per-frame CPU, swap, and GPU timing plus scripted seeks for a
 // --frame-report. GPU time uses GL_TIMESTAMP pairs, which cannot conflict with
 // queries projectM issues; results are read a few frames later to avoid stalls.

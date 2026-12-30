@@ -81,6 +81,8 @@ Commands:
   web             Build and serve the local web interface
   player          Play a bundle with feature graphs and optional projectM
                   visuals
+  calibrate       Measure the audio/picture offset from a film of the player
+                  pattern
   help            Show the help of a command or a topic
   completion      Print the zsh or bash completion script
   manpage         Print the harmonic(1) man page
@@ -254,6 +256,27 @@ The readout after the offset shows where it came from:
 - `DEVICE`: the saved value.
 - `ARG`: the `--offset-ms` value.
 - `UNSAVED`: changed since loading.
+
+To measure the offset instead of tuning it by ear, film the loopback pattern:
+
+```sh
+./build/harmonic-player --calibrate --fullscreen   # Escape quits
+.venv/bin/harmonic calibrate ~/Videos/calibration.mp4
+.venv/bin/harmonic player --calibrate --offset-ms -42 --save-offset
+```
+
+`--calibrate` needs no bundle. The window turns white for 200 ms, and the speakers
+click (4 ms at 2 kHz) on the same timeline sample, every 8/7 s, through the same
+audio clock and swap path as playback. It applies no saved offset unless
+`--offset-ms` is given, so a first film measures the raw output. Film it for 30 s
+or more with a phone or camera that records sound, the window filling most of the
+view. `harmonic calibrate` times each flash where the picture turns half white and
+each click where it reaches half its loudness, and prints the median lag, its
+spread, and the offset to save. That offset is the applied one minus the lag. To
+check a saved offset, film `--calibrate --offset-ms N` again and pass
+`--applied-ms N`: the lag should be near zero. A phone's own sound/picture
+alignment (typically within 10-20 ms) is part of every measurement, so compare
+two films before trusting a value.
 
 A calibration file that cannot be parsed is reported, ignored, and never
 overwritten. Check modes (`--render-check`, `--compositor-check`, `--inspect`)

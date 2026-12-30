@@ -456,7 +456,8 @@ PLAYER = Command(
                 "envelope to seek; Escape quit. Several bundles play in turn, each followed by its own "
                 "--audio when it was relocated; the next one loads while one plays. Lyrics are "
                 "found by the recording's hash (harmonic lyrics import); check modes use only --lyrics.",
-    usage=("harmonic player BUNDLE [--audio=PATH] [BUNDLE [--audio=PATH] ...] [switches]",),
+    usage=("harmonic player BUNDLE [--audio=PATH] [BUNDLE [--audio=PATH] ...] [switches]",
+           "harmonic player --calibrate [--offset-ms=MS [--save-offset]] [--size=WxH] [--fullscreen]"),
     arguments=(Arg("BUNDLE", "Analysis bundle directory or its manifest.json; several play in turn",
                    type="path", complete="file", many=True),),
     switches=(
@@ -479,6 +480,7 @@ PLAYER = Command(
         Switch("--offset-ms", "Feature timing offset; positive reads ahead (overrides a saved one)", value="MS",
                type="float"),
         Switch("--save-offset", "Save --offset-ms for the current output device and exit"),
+        Switch("--calibrate", "Flash and click, without a bundle, for harmonic calibrate"),
         Switch("--inspect", "Validate the bundle, checksums and native decoding; no devices"),
         Switch("--audio-check", "Check the playback clock, pause/resume and seek; no window"),
         Switch("--render-check", "Render one frame to PPM with SDL's offscreen driver", value="FILE", type="path",
@@ -501,8 +503,28 @@ PLAYER = Command(
               (f"harmonic player {BUNDLE} --preset {PRESET}", "Play with a MilkDrop preset behind the graphs"),
               ("harmonic player data/analysis/billie-jean-sources-v0.11.0 --sources=residuals",
                "Show what remained after each SAM prompt"),
-              (f"harmonic player {BUNDLE} --inspect", "Validate the bundle without opening a window")),
-    see_also=("harmonic analyze", "harmonic sam features", "harmonic lyrics"),
+              (f"harmonic player {BUNDLE} --inspect", "Validate the bundle without opening a window"),
+              ("harmonic player --calibrate --fullscreen", "Show the loopback pattern to film for harmonic calibrate")),
+    see_also=("harmonic analyze", "harmonic sam features", "harmonic lyrics", "harmonic calibrate"),
+)
+
+CALIBRATE = Command(
+    "calibrate", "Measure the audio/picture offset from a film of the player pattern",
+    description="Film harmonic player --calibrate with a phone or camera that records sound, the window "
+                "filling most of the view and the speakers audible, for 30 s or more. Each flash is timed "
+                "where the picture turns half white and each click where it reaches half its loudness; the "
+                "median lag of the clicks behind the flashes, taken off the offset the player applied, is "
+                "the offset to save. The camera's own sound/picture alignment is part of the measurement: "
+                "phones keep it within about 10-20 ms, so compare two recordings. Needs ffmpeg.",
+    arguments=(Arg("VIDEO", "A recording of the pattern, with sound", type="path", complete="file"),),
+    switches=(Switch("--applied-ms", "The --offset-ms the player ran with", value="MS", default=0.0,
+                     type="float"),
+              Switch("--json", "Write the measurement and every flash/click pair as JSON")),
+    examples=(("harmonic calibrate ~/Videos/calibration.mp4", "Measure the offset and print the one to save"),
+              ("harmonic calibrate ~/Videos/check.mp4 --applied-ms=40",
+               "Check a saved 40 ms offset: the lag should be near 0"),
+              ("harmonic calibrate ~/Videos/calibration.mp4 --json", "The measurement with every flash/click pair")),
+    see_also=("harmonic player",),
 )
 
 HELP_COMMAND = Command(
@@ -535,7 +557,7 @@ ROOT = Command(
     usage=("harmonic COMMAND [switches] [ARGUMENTS]",),
     description="Analyze a local recording into a sample-aligned feature bundle, separate it with SAM Audio "
                 "on a GPU host, and play it back with graphs and projectM presets.",
-    commands=(ANALYZE, CATALOG, PLAY, LYRICS, SAM, WEB, PLAYER, HELP_COMMAND, COMPLETION, MANPAGE),
+    commands=(ANALYZE, CATALOG, PLAY, LYRICS, SAM, WEB, PLAYER, CALIBRATE, HELP_COMMAND, COMPLETION, MANPAGE),
     switches=GLOBAL_SWITCHES,
     environment=(("NO_COLOR", "Turn colors off"),
                  ("CLICOLOR_FORCE", "Color help even when it is piped (1)")),

@@ -5,6 +5,20 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-30
+
+### Added
+
+- `harmonic-player --calibrate` (also `harmonic player --calibrate`): a loopback pattern that
+  needs no bundle. The window turns white for 200 ms, and the speakers click, on the same
+  timeline sample every 8/7 s, through the playback clock and swap path. No saved offset is
+  applied unless `--offset-ms` is given; comma, period and S adjust and save it as in
+  playback, and `--calibrate --offset-ms N --save-offset` saves one without a bundle.
+- `harmonic calibrate VIDEO`: measures the audio/picture offset from a phone or camera film
+  of that pattern. It prints how far the sound trails or leads the picture (median and
+  spread over every flash), and the offset to save. `--applied-ms` checks a film made with an
+  offset already applied, and `--json` writes every flash/click pair. Needs ffmpeg.
+
 ## [0.36.1] - 2026-12-30
 
 ### Changed
@@ -1249,7 +1263,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.36.1...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.37.0...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1333,3 +1347,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.35.0]: https://github.com/njhoffman/harmonic/tree/v0.35.0
 [0.36.0]: https://github.com/njhoffman/harmonic/tree/v0.36.0
 [0.36.1]: https://github.com/njhoffman/harmonic/tree/v0.36.1
+[0.37.0]: https://github.com/njhoffman/harmonic/tree/v0.37.0

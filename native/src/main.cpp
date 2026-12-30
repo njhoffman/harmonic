@@ -20,6 +20,7 @@ struct Options {
     std::vector<std::string> textures;
     bool help = false, version = false, inspect = false, audio_check = false, no_lyrics = false;
     bool explicit_view = false, residuals = false, raw_sources = false, fullscreen = false, explicit_offset = false, save_offset = false;
+    bool calibrate = false;
     int width = 1280, height = 720;
     harmonic::Renderer::View view = harmonic::Renderer::View::graphs;
     int render_frames = 1;
@@ -39,6 +40,7 @@ std::string gl_string(GLenum name) {
 }
 void usage() {
     std::cout << "Usage: harmonic-player BUNDLE [--audio PATH] [BUNDLE [--audio PATH] ...] [options]\n"
+        "       harmonic-player --calibrate [--offset-ms MS [--save-offset]] [--size WxH] [--fullscreen]\n"
         "  -h, --help            Show usage and controls\n"
         "  -v, --version         Print the built player version\n"
         "  --audio PATH          Relocated audio of the bundle before it (checksum must match)\n"
@@ -53,6 +55,7 @@ void usage() {
         "  --start SECONDS       Start at a position in the recording\n"
         "  --offset-ms NUMBER    Feature timing offset; positive reads ahead (overrides a saved offset)\n"
         "  --save-offset         Save --offset-ms for the current output device and exit\n"
+        "  --calibrate           Flash and click for a loopback recording (harmonic calibrate VIDEO)\n"
         "  --inspect             Validate bundle, checksums, and native decoding; no devices\n"
         "  --audio-check         Check the playback clock, pause/resume, and seek; no window\n"
         "  --render-check FILE   Render one frame to PPM using SDL's offscreen driver\n"
@@ -126,6 +129,7 @@ Options parse(int argc, char** argv) {
             options.explicit_offset = true;
         }
         else if (argument == "--save-offset") options.save_offset = true;
+        else if (argument == "--calibrate") options.calibrate = true;
         else if (argument == "--exit-after") options.exit_after = numeric(value());
         else if (argument == "--size") {
             const auto size = value();
@@ -154,6 +158,17 @@ Options parse(int argc, char** argv) {
         }
         else if (argument.starts_with('-')) throw std::runtime_error("Unknown option: " + argument);
         else options.entries.push_back({argument, {}});
+    }
+    if (options.calibrate) {
+        if (!options.entries.empty() || !options.preset.empty() || !options.lyrics.empty() || options.inspect ||
+            options.audio_check || !options.render_check.empty() || !options.compositor_check.empty() ||
+            !options.frame_report.empty() || options.explicit_view || options.start != 0)
+            throw std::runtime_error("--calibrate takes no bundle and only --offset-ms, --save-offset, --size, "
+                                     "--fullscreen and --exit-after");
+        if (std::abs(options.offset_ms) > harmonic::max_offset_seconds * 1000)
+            throw std::runtime_error("Offset must be within +/-2000 ms");
+        if (options.save_offset && !options.explicit_offset) throw std::runtime_error("--save-offset needs --offset-ms");
+        return options;
     }
     if (options.entries.empty()) throw std::runtime_error("Specify an analysis bundle or manifest");
     if (static_cast<int>(options.inspect) + options.audio_check + !options.render_check.empty() + !options.compositor_check.empty() > 1)
@@ -298,6 +313,81 @@ void audio_check(harmonic::Transport& transport) {
     std::cout << "🟢 Audio clock check passed: advance, freeze, seek, resume, playing seek, end of file.\n"
               << "Estimated device chunk: " << transport.buffer_seconds() * 1000 << " ms.\n";
 }
+
+// The loopback pattern: no bundle, the same audio clock and swap path as playback.
+// No saved offset is applied unless --offset-ms gives one, so a first recording
+// measures the raw device; comma, period, Backspace and S work as in playback.
+int calibrate(const Options& options) {
+    check(SDL_Init(options.save_offset ? SDL_INIT_AUDIO : SDL_INIT_AUDIO | SDL_INIT_VIDEO), "Initialize SDL");
+    struct QuitSDL { ~QuitSDL() { SDL_Quit(); } } quit;
+    const auto audio = harmonic::calibration_audio();
+    harmonic::Transport transport(audio);
+    const auto device = transport.device_key();
+    std::filesystem::path calibration_file;
+    try {
+        calibration_file = harmonic::calibration_path();
+        const auto saved = harmonic::load_calibration(calibration_file, device);
+        if (!saved.error.empty()) std::cerr << "🟡 Ignoring " << calibration_file.string() << ": " << saved.error << '\n';
+        else if (saved.offset_ms && !options.explicit_offset)
+            std::cout << "🔵 Saved offset " << *saved.offset_ms << " ms for " << device
+                      << " is not applied; pass --offset-ms to check it\n";
+    } catch (const std::exception& error) {
+        std::cerr << "🟡 " << error.what() << '\n';
+    }
+    double offset = options.explicit_offset ? options.offset_ms / 1000 : 0;
+    auto save = [&] {
+        if (calibration_file.empty()) throw std::runtime_error("No calibration file location");
+        harmonic::save_calibration(calibration_file, device, offset * 1000);
+        std::cout << "🟢 Saved offset " << std::round(offset * 10000) / 10 << " ms for " << device << " in "
+                  << calibration_file.string() << '\n';
+    };
+    if (options.save_offset) { save(); return 0; }
+    harmonic::Renderer renderer(options.width, options.height, false);
+    SDL_SetWindowTitle(renderer.window(), "Harmonic / calibrate");
+    if (options.fullscreen) {
+        check(SDL_SetWindowFullscreen(renderer.window(), true), "Enter fullscreen");
+        SDL_SyncWindow(renderer.window());
+    }
+    std::cout << "🔵 Calibrating " << device << " with offset " << offset * 1000 << " ms: film the screen with sound, "
+              << "then run harmonic calibrate VIDEO" << (offset != 0 ? " --applied-ms " + std::to_string(std::lround(offset * 1000)) : "")
+              << ". Escape quits.\n" << std::flush;
+    auto set_offset = [&](double seconds) {
+        offset = std::clamp(seconds, -harmonic::max_offset_seconds, harmonic::max_offset_seconds);
+        std::cout << "🔵 Offset " << std::round(offset * 10000) / 10 << " ms\n" << std::flush;
+    };
+    transport.seek(0);
+    transport.resume();
+    const Uint64 started = SDL_GetTicksNS();
+    for (bool running = true; running;) {
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_EVENT_QUIT) running = false;
+            if (event.type != SDL_EVENT_KEY_DOWN || event.key.repeat) continue;
+            switch (event.key.key) {
+            case SDLK_ESCAPE: running = false; break;
+            case SDLK_COMMA: set_offset(offset - 0.01); break;
+            case SDLK_PERIOD: set_offset(offset + 0.01); break;
+            case SDLK_BACKSPACE: set_offset(0); break;
+            case SDLK_S:
+                try { save(); } catch (const std::exception& error) { std::cerr << "🔴 Offset not saved: " << error.what() << '\n'; }
+                break;
+            default: break;
+            }
+        }
+        if (!transport.error().empty()) throw std::runtime_error("Audio callback: " + transport.error());
+        if (transport.position() >= transport.duration()) transport.seek(0);  // the pattern starts over
+        const bool white = harmonic::calibration_flash(transport.position() + offset);
+        int width = 0, height = 0;
+        SDL_GetWindowSizeInPixels(renderer.window(), &width, &height);
+        glViewport(0, 0, width, height);
+        glClearColor(white ? 1.0f : 0.0f, white ? 1.0f : 0.0f, white ? 1.0f : 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        SDL_GL_SwapWindow(renderer.window());
+        SDL_Delay(1);
+        if (options.exit_after > 0 && static_cast<double>(SDL_GetTicksNS() - started) / 1e9 >= options.exit_after) running = false;
+    }
+    return 0;
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -312,6 +402,7 @@ int main(int argc, char** argv) {
             std::cout << "Harmonic " << HARMONIC_VERSION << '\n';
             return 0;
         }
+        if (options.calibrate) return calibrate(options);
         const bool check_mode = options.inspect || options.audio_check || !options.render_check.empty() ||
                                 !options.compositor_check.empty();
         // One bundle must load. In a list, one that fails is skipped; the list fails only when none loads.

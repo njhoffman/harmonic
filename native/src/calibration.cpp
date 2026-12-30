@@ -1,5 +1,6 @@
 #include "harmonic.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
@@ -103,5 +104,43 @@ void save_calibration(const std::filesystem::path& path, const std::string& devi
         if (!output) throw std::runtime_error("Cannot write " + temporary.string());
     }
     std::filesystem::rename(temporary, path);
+}
+
+namespace {
+std::int64_t event_sample(int index) {
+    return std::llround((calibration_first_seconds + index * calibration_period_seconds) * sample_rate);
+}
+} // namespace
+
+std::vector<float> calibration_audio() {
+    const auto frames = static_cast<std::int64_t>(calibration_length_seconds * sample_rate);
+    const auto click = static_cast<std::int64_t>(std::llround(calibration_click_seconds * sample_rate));
+    std::vector<float> audio(static_cast<std::size_t>(frames) * channels, 0.0f);
+    for (int index = 0;; ++index) {
+        const auto start = event_sample(index);
+        if (start + click > frames) break;
+        for (std::int64_t n = 0; n < click; ++n) {
+            // An abrupt start marks the onset; the last quarter fades out to avoid a second click.
+            const double fade = std::min(1.0, 4.0 * static_cast<double>(click - n) / click);
+            const auto value = static_cast<float>(calibration_click_amplitude * fade *
+                std::sin(2 * M_PI * calibration_click_hz * static_cast<double>(n) / sample_rate));
+            for (int channel = 0; channel < channels; ++channel)
+                audio[static_cast<std::size_t>((start + n) * channels + channel)] = value;
+        }
+    }
+    return audio;
+}
+
+bool calibration_flash(double seconds) {
+    const double sample = seconds * sample_rate;
+    const auto flash = calibration_flash_seconds * sample_rate;
+    // Event starts are rounded to samples: check the event at or before this one and the next.
+    const int index = static_cast<int>(std::floor((seconds - calibration_first_seconds) / calibration_period_seconds));
+    for (const int event : {index, index + 1}) {
+        if (event < 0) continue;
+        const auto start = static_cast<double>(event_sample(event));
+        if (sample >= start && sample < start + flash) return true;
+    }
+    return false;
 }
 } // namespace harmonic
