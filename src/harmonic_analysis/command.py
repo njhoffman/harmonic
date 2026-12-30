@@ -15,7 +15,7 @@ from . import __version__
 from .cli_spec import NAME, PLAYER, ROOT, TOPICS, build_parser, find, resolve
 
 RUNNERS = {"analyze": "cli", "calibrate": "calibrate", "catalog": "catalog", "lyrics": "lyrics", "play": "play",
-           "sam": "sam_cli", "web": "web"}
+           "presets": "presets", "sam": "sam_cli", "web": "web"}
 
 
 def error(message: str, status: int = 2) -> int:
@@ -61,10 +61,32 @@ def player_arguments(words: list[str]) -> list[str]:
     return out
 
 
+def preset_warning(arguments: list[str]) -> str | None:
+    """A warning when --preset names a preset measured over the GPU budget (harmonic presets budget)."""
+    if "--preset" not in arguments or arguments.index("--preset") + 1 >= len(arguments):
+        return None
+    preset = Path(arguments[arguments.index("--preset") + 1]).expanduser()
+    try:
+        from .presets import FITS_MS, HEAVY_MS, cost, preset_tier
+        record = preset_tier(preset)
+    except (OSError, ValueError):
+        return None  # a warning must never stop playback
+    if record is None or record["tier"] == "fits":
+        return None
+    value = cost(record)
+    if record["tier"] == "failed":
+        return f"{preset.name} failed its GPU measurement ({record['status']}); it may not play"
+    return (f"{preset.name} costs {value:.1f} ms a frame at 1920x1080 on {record['gl_renderer']} "
+            f"({record['tier']}: the budget is {FITS_MS:g} ms; over {HEAVY_MS:g} ms is excluded)")
+
+
 def run_player(words: list[str]) -> int:
     binary = player_binary()
     if not binary.is_file():
         return error(f"no player at {binary}; run `just build` or set HARMONIC_PLAYER", 1)
+    warning = preset_warning(player_arguments(words))
+    if warning:
+        print(f"🟡 {warning}", file=sys.stderr)
     sys.stdout.flush()
     os.execv(binary, [str(binary), *player_arguments(words)])
     return 1  # not reached

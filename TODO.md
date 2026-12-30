@@ -301,6 +301,19 @@ Local evidence is ignored by Git. See the
   The heaviest library preset needs GPU p99 59 ms at 1080p and 94 ms at 1440p.
   Use per-preset GPU time from frame reports to filter or rank presets before
   the scene controller picks them.
+  **Budget (owner, 2026-12-30):** cost = max(GPU p95, CPU p95) at 1920x1080;
+  fits <= 8 ms, heavy <= 14 ms (preset-only view), over beyond.
+  **Tooling (v0.40.0):** `harmonic presets budget` / `just presets-budget`
+  measures headless on the GTX 960 (`harmonic-projectm-check --batch`), appends
+  to `~/.cache/harmonic/preset-gpu.jsonl`, resumes after Ctrl-C or a kill, and
+  records crashes and hangs; `harmonic presets list`; the player warns on a
+  heavy/over/failed `--preset`. **Sample (500, seed 1, 7.3 min):** 429 fits,
+  25 heavy, 41 over, 0 failed; cost p50 2.9 ms, p90 12.2 ms, max 44.8 ms;
+  a third are CPU-bound. 11 drew a dark frame at 2 s, 5 of which draw by 10 s
+  (now a `blank` flag, not a failure).
+  **Owner action pending:** the full run, about 3.5 h of GPU time
+  (`just presets-budget`; Ctrl-C pauses). Then the scene controller can pick
+  from `fits`.
 - [ ] **Re-measure frame pacing on a quiet desktop** (p3) [test] (added 2026-11-26)
   Steady playback still shows 1-4 stalls a minute (47-121 ms) with the swap
   call blocked while CPU and GPU time stay small. picom, Chrome, glava, and four
@@ -585,10 +598,6 @@ Local evidence is ignored by Git. See the
   **Done (v0.21.1):** `.github/workflows/ci.yml` builds SDL3 and the player on
   `ubuntu-24.04` and runs `just test` with `HARMONIC_REQUIRE_INTEGRATION=1`
   (offscreen video, dummy audio). Verified on a temporary branch before release.
-- [ ] **Backfill GitHub releases for existing tags** (p3) [chore] (added 2026-11-26)
-  Tags v0.2.0 through v0.14.2 have no GitHub releases. `just publish-release
-  X.Y.Z` creates one from CHANGELOG.md. This is outward-facing, so it waits for
-  owner approval.
 - [x] **Update stale schema references in README** (p3) [docs] (done 2026-11-26 11:56)
   The heading at `README.md:560` still reads "schema versions 1 and 2" though
   the section documents schema 3, and `README.md:655` says validated SAM

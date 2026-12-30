@@ -5,6 +5,28 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-30
+
+### Added
+
+- `harmonic presets budget` (and `just presets-budget`) measures each projectM preset's frame
+  cost on this computer's GPU, headless at 1920x1080 (no display needed, also over ssh). It
+  appends each result to `~/.cache/harmonic/preset-gpu.jsonl` as it goes. Ctrl-C or a kill
+  pauses it and the same command resumes; `--sample=N --seed=S` measures a fixed random
+  sample. A preset that crashes or hangs is recorded as failed and the measurement goes on.
+- Presets are tiered by the slower of their GPU and CPU p95: `fits` (8 ms or less), `heavy`
+  (up to 14 ms, for the preset-only view), `over`, and `failed`. `harmonic presets list
+  [--tier=TIER]` lists them, and `harmonic player` / `harmonic play` warn when `--preset` is
+  heavy, over or failed.
+- `harmonic-projectm-check --batch` reads preset paths on stdin and writes one JSON line of GPU
+  (timer query) and CPU frame times per preset; `--stop-above-ms` ends far-over-budget presets
+  early.
+
+### Fixed
+
+- The build finds the project-local projectM install (`.cache/projectm-install`) by itself, so a
+  recreated build directory no longer drops preset support silently.
+
 ## [0.39.0] - 2026-12-30
 
 ### Added
@@ -1284,7 +1306,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.39.0...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.40.0...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1371,3 +1393,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.37.0]: https://github.com/njhoffman/harmonic/tree/v0.37.0
 [0.38.0]: https://github.com/njhoffman/harmonic/tree/v0.38.0
 [0.39.0]: https://github.com/njhoffman/harmonic/tree/v0.39.0
+[0.40.0]: https://github.com/njhoffman/harmonic/tree/v0.40.0

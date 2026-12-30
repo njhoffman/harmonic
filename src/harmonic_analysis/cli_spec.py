@@ -535,6 +535,54 @@ PLAYER = Command(
     see_also=("harmonic analyze", "harmonic sam features", "harmonic lyrics", "harmonic calibrate"),
 )
 
+PRESETS = Command(
+    "presets", "Measure projectM presets' GPU cost and list them by budget",
+    description="Presets are measured headless on this computer's GPU at 1920x1080 (build/harmonic-projectm-check "
+                "--batch: a fresh engine per preset, 30 warm-up and 90 measured frames of Billie Jean at 60 s). A "
+                "preset's cost is the larger of its GPU and CPU p95, since the player overlaps the two. fits: 8 ms "
+                "or less; heavy: up to 14 ms, for the preset-only view; over: slower; failed: did not load, render "
+                "or finish. harmonic player and harmonic play warn when --preset is heavy, over or failed.",
+    commands=(
+        Command("budget", "Measure presets not yet in the cache; Ctrl-C pauses, a rerun resumes",
+                usage=("harmonic presets budget [PRESET | DIR ...] [switches]",),
+                description="Appends one record per preset to the cache as it goes, keyed by the preset's "
+                            "SHA-256, the GPU, the size and the projectM revision, so stopping (Ctrl-C or a "
+                            "kill) loses at most the preset being measured, and running the same command again "
+                            "measures only what is missing. A preset that crashes or hangs the checker is "
+                            "recorded as failed. The GPU is busy while it runs, so the desktop may stutter. "
+                            "Heavy presets stop after 50 frames once their median passes 28 ms.",
+                arguments=(Arg("PRESET", "A preset file or a directory searched for .milk files", dest="presets",
+                               type="path", complete="file", many=True, optional=True),),
+                switches=(Switch("--sample", "Measure a fixed random sample of N presets", value="N", type="int"),
+                          Switch("--seed", "Seed of the sample; the same seed picks the same presets", value="N",
+                                 default=0, type="int"),
+                          Switch("--bundle", "The recording whose audio drives the presets", value="BUNDLE",
+                                 default="data/analysis/billie-jean", type="path", complete="dir"),
+                          Switch("--textures", "Texture directory; repeatable", value="DIR", type="path",
+                                 complete="dir", repeat=True, shown_default="~/.projectM/textures")),
+                environment=(("XDG_CACHE_HOME", "The cache is harmonic/preset-gpu.jsonl under it (default: ~/.cache)"),
+                             ("HARMONIC_PROJECTM_CHECK", "The checker (default: build/harmonic-projectm-check)")),
+                examples=(("harmonic presets budget --sample=500", "Measure 500 random presets of ~/.projectM/presets"),
+                          ("harmonic presets budget", "Measure the whole library, resuming where it stopped"),
+                          ("harmonic presets budget ~/.projectM/presets/en-d", "Measure one folder"))),
+        Command("list", "List measured presets with their tier and cost",
+                usage=("harmonic presets list [PRESET | DIR ...] [switches]",),
+                description="Without PRESET, every measured preset; with it, the measured presets among those "
+                            "files. Sorted by tier, then cost. The counts per tier go to stderr.",
+                arguments=(Arg("PRESET", "A preset file or a directory searched for .milk files", dest="presets",
+                               type="path", complete="file", many=True, optional=True),),
+                switches=(Switch("--tier", "Only this tier; repeatable", value="TIER",
+                                 choices=("fits", "heavy", "over", "failed"), repeat=True),
+                          Switch("--json", "Write the records as JSON")),
+                examples=(("harmonic presets list --tier=fits", "The presets within the budget"),
+                          ("harmonic presets list ~/.projectM/presets/en-d", "One folder's measured presets"))),
+    ),
+    files=(("~/.cache/harmonic/preset-gpu.jsonl", "One measurement per line; the newest per preset counts"),),
+    examples=(("harmonic presets budget --sample=500", "Measure a sample of the library"),
+              ("harmonic presets list --tier=fits", "List the presets within the budget")),
+    see_also=("harmonic player",),
+)
+
 CALIBRATE = Command(
     "calibrate", "Measure the audio/picture offset from a film of the player pattern",
     description="Film harmonic player --calibrate with a phone or camera that records sound, the window "
@@ -584,7 +632,8 @@ ROOT = Command(
     usage=("harmonic COMMAND [switches] [ARGUMENTS]",),
     description="Analyze a local recording into a sample-aligned feature bundle, separate it with SAM Audio "
                 "on a GPU host, and play it back with graphs and projectM presets.",
-    commands=(ANALYZE, CATALOG, PLAY, LYRICS, SAM, WEB, PLAYER, CALIBRATE, HELP_COMMAND, COMPLETION, MANPAGE),
+    commands=(ANALYZE, CATALOG, PLAY, LYRICS, SAM, WEB, PLAYER, PRESETS, CALIBRATE, HELP_COMMAND, COMPLETION,
+              MANPAGE),
     switches=GLOBAL_SWITCHES,
     environment=(("NO_COLOR", "Turn colors off"),
                  ("CLICOLOR_FORCE", "Color help even when it is piped (1)")),
@@ -676,6 +725,20 @@ TOPICS = {topic.name: topic for topic in (
           "One of the default prompts of prepare and prepare-song. A --target replaces all three defaults.",
           ((f"harmonic sam overlap-bleed {SONG_PLAN} data/sam-runs/billie-jean --target=bass",
             "Bass disagreement in each chunk overlap"),)),
+    *(Topic(name, f"Preset GPU tier: {summary}",
+            (f"harmonic presets list --tier={name}",),
+            f"{detail} A preset's cost is the larger of its GPU and CPU p95 at 1920x1080, measured by "
+            "harmonic presets budget.",
+            ((f"harmonic presets list --tier={name}", f"List the {name} presets"),))
+      for name, summary, detail in (
+          ("fits", "8 ms a frame or less", "Within the budget: room left in a 60 Hz frame for the graphs, "
+                                           "the backdrop and the compositor."),
+          ("heavy", "over 8 ms, up to 14 ms", "Usable in the preset-only view; with the graphs it may miss "
+                                              "frames."),
+          ("over", "more than 14 ms a frame", "Excluded: it cannot hold 60 Hz with the rest of the player."),
+          ("failed", "did not load, render or finish", "Unreadable, failed to load or render, or it crashed "
+                                                       "or hung the checker. A dark last frame is not a "
+                                                       "failure: many presets fade in slowly."))),
     Topic("auto", "Web access token: a new random one each time the server starts",
           ("harmonic web serve --token=auto",),
           "harmonic web serve makes a random URL-safe token and prints the URLs that carry it. Opening one "

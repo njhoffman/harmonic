@@ -81,6 +81,7 @@ Commands:
   web             Build and serve the local web interface
   player          Play a bundle with feature graphs and optional projectM
                   visuals
+  presets         Measure projectM presets' GPU cost and list them by budget
   calibrate       Measure the audio/picture offset from a film of the player
                   pattern
   help            Show the help of a command or a topic
@@ -467,9 +468,9 @@ just build
 ```
 
 Run the clone once; reuse the existing checkout for later builds. The source,
-library, and build outputs remain ignored by Git. CMake remembers `projectM4_DIR`
-for subsequent `just build`, `just test`, and playback commands; configure it
-again if the build directory is recreated or the project moves.
+library, and build outputs remain ignored by Git. CMake also finds
+`.cache/projectm-install` by itself, so a recreated build directory keeps
+projectM without `-DprojectM4_DIR`.
 
 When an installed libprojectM 4 CMake package is available, the build also creates
 `harmonic-projectm-check`. Playback integration additionally requires the library's
@@ -551,6 +552,38 @@ recover internally from shader failures without exposing them through its C API;
 the report marks shader-fallback detection as unavailable. Visually review output
 before claiming preset fidelity. See [PLAN.md](PLAN.md) for
 the recorded results and software-rendering performance limits.
+
+### Preset GPU budget
+
+`harmonic presets budget` measures what each preset costs on this computer's GPU,
+headless, so it needs no window or display (it works over ssh):
+
+```sh
+.venv/bin/harmonic presets budget --sample=500   # a fixed random sample first
+.venv/bin/harmonic presets budget                # all of ~/.projectM/presets; Ctrl-C pauses
+.venv/bin/harmonic presets list --tier=fits
+```
+
+`harmonic-projectm-check --batch` renders each preset in a fresh engine at 1920x1080:
+30 warm-up frames, then 90 measured frames of Billie Jean from 60 s, timing the GPU
+with timer queries and the CPU render call. A preset's cost is the larger of its
+GPU and CPU p95, because the player overlaps the two. The tiers:
+
+- `fits`: 8 ms or less, which leaves half of a 60 Hz frame for the graphs, the
+  backdrop and the compositor.
+- `heavy`: up to 14 ms, usable in the preset-only view.
+- `over`: slower than that, and excluded.
+- `failed`: did not load or render, or crashed or hung the checker. A preset whose last
+  measured frame is dark is listed as `blank` but tiered by its cost: of 11 such presets
+  in the sample, 5 drew normally by 10 s.
+
+A preset whose median passes 28 ms stops after 50 frames. Each result is appended
+to `~/.cache/harmonic/preset-gpu.jsonl` as it is measured. Results are keyed by the
+preset's SHA-256, the GPU, the size and the projectM revision, so stopping a run
+(Ctrl-C or a kill) loses at most one preset, and running it again resumes. A
+crash or hang is recorded and the checker restarts. The GPU is busy while it runs,
+so the desktop may stutter. `harmonic player` and `harmonic play` warn when
+`--preset` is heavy, over or failed.
 
 ## Desktop frame times and output latency
 

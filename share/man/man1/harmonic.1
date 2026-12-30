@@ -1055,6 +1055,103 @@ Validate the bundle without opening a window
 .RS 6
 Show the loopback pattern to film for harmonic calibrate
 .RE
+.SS harmonic presets
+Measure projectM presets' GPU cost and list them by budget.
+.PP
+.nf
+harmonic presets COMMAND [ARGUMENTS]
+.fi
+.PP
+Presets are measured headless on this computer's GPU at 1920x1080 (build/harmonic\-projectm\-check \-\-batch: a fresh engine per preset, 30 warm\-up and 90 measured frames of Billie Jean at 60 s). A preset's cost is the larger of its GPU and CPU p95, since the player overlaps the two. fits: 8 ms or less; heavy: up to 14 ms, for the preset\-only view; over: slower; failed: did not load, render or finish. harmonic player and harmonic play warn when \-\-preset is heavy, over or failed.
+.PP
+.nf
+  harmonic presets budget \-\-sample=500
+.fi
+.RS 6
+Measure a sample of the library
+.RE
+.PP
+.nf
+  harmonic presets list \-\-tier=fits
+.fi
+.RS 6
+List the presets within the budget
+.RE
+.SS harmonic presets budget
+Measure presets not yet in the cache; Ctrl\-C pauses, a rerun resumes.
+.PP
+.nf
+harmonic presets budget [PRESET | DIR ...] [switches]
+.fi
+.PP
+Appends one record per preset to the cache as it goes, keyed by the preset's SHA\-256, the GPU, the size and the projectM revision, so stopping (Ctrl\-C or a kill) loses at most the preset being measured, and running the same command again measures only what is missing. A preset that crashes or hangs the checker is recorded as failed. The GPU is busy while it runs, so the desktop may stutter. Heavy presets stop after 50 frames once their median passes 28 ms.
+.TP
+\fIPRESET ...\fR
+A preset file or a directory searched for .milk files
+.TP
+\fB\-\-sample=N\fR
+Measure a fixed random sample of N presets
+.TP
+\fB\-\-seed=N\fR
+Seed of the sample; the same seed picks the same presets (default: 0)
+.TP
+\fB\-\-bundle=BUNDLE\fR
+The recording whose audio drives the presets (default: data/analysis/billie\-jean)
+.TP
+\fB\-\-textures=DIR\fR
+Texture directory; repeatable (default: ~/.projectM/textures)
+.PP
+.nf
+  harmonic presets budget \-\-sample=500
+.fi
+.RS 6
+Measure 500 random presets of ~/.projectM/presets
+.RE
+.PP
+.nf
+  harmonic presets budget
+.fi
+.RS 6
+Measure the whole library, resuming where it stopped
+.RE
+.PP
+.nf
+  harmonic presets budget ~/.projectM/presets/en\-d
+.fi
+.RS 6
+Measure one folder
+.RE
+.SS harmonic presets list
+List measured presets with their tier and cost.
+.PP
+.nf
+harmonic presets list [PRESET | DIR ...] [switches]
+.fi
+.PP
+Without PRESET, every measured preset; with it, the measured presets among those files. Sorted by tier, then cost. The counts per tier go to stderr.
+.TP
+\fIPRESET ...\fR
+A preset file or a directory searched for .milk files
+.TP
+\fB\-\-tier=TIER\fR
+Only this tier; repeatable (fits, heavy, over, failed)
+.TP
+\fB\-\-json\fR
+Write the records as JSON
+.PP
+.nf
+  harmonic presets list \-\-tier=fits
+.fi
+.RS 6
+The presets within the budget
+.RE
+.PP
+.nf
+  harmonic presets list ~/.projectM/presets/en\-d
+.fi
+.RS 6
+One folder's measured presets
+.RE
 .SS harmonic calibrate
 Measure the audio/picture offset from a film of the player pattern.
 .PP
@@ -1223,6 +1320,18 @@ Default SAM target: "drums playing"
 \fBbass\fR
 Default SAM target: "bass guitar playing"
 .TP
+\fBfits\fR
+Preset GPU tier: 8 ms a frame or less
+.TP
+\fBheavy\fR
+Preset GPU tier: over 8 ms, up to 14 ms
+.TP
+\fBover\fR
+Preset GPU tier: more than 14 ms a frame
+.TP
+\fBfailed\fR
+Preset GPU tier: did not load, render or finish
+.TP
 \fBauto\fR
 Web access token: a new random one each time the server starts
 .TP
@@ -1277,6 +1386,12 @@ Where lyrics files live (default: $XDG_DATA_HOME/harmonic/lyrics)
 .TP
 \fBXDG_DATA_HOME\fR
 Lyrics files live in harmonic/lyrics under it (default: ~/.local/share)
+.TP
+\fBXDG_CACHE_HOME\fR
+The cache is harmonic/preset\-gpu.jsonl under it (default: ~/.cache)
+.TP
+\fBHARMONIC_PROJECTM_CHECK\fR
+The checker (default: build/harmonic\-projectm\-check)
 .SH EXAMPLES
 .PP
 .nf

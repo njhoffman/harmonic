@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(harmonic VERSION 0.39.0 LANGUAGES C CXX)
+project(harmonic VERSION 0.40.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -79,7 +79,8 @@ target_link_libraries(harmonic-player PRIVATE SDL3::SDL3 OpenGL::GL
 option(HARMONIC_PROJECTM "Enable optional projectM playback when supported by the installed library" ON)
 option(HARMONIC_PROJECTM_CHECK "Build the optional libprojectM preset checker when installed" ON)
 if(HARMONIC_PROJECTM OR HARMONIC_PROJECTM_CHECK)
-    find_package(projectM4 4 QUIET CONFIG)
+    # The README's project-local build (.cache/projectm-install) is found without -DprojectM4_DIR.
+    find_package(projectM4 4 QUIET CONFIG HINTS "${CMAKE_SOURCE_DIR}/.cache/projectm-install")
     if(projectM4_FOUND)
         include(CheckCXXSymbolExists)
         set(CMAKE_REQUIRED_LIBRARIES libprojectM::projectM)

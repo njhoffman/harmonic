@@ -132,6 +132,10 @@ sam-validate-song plan result: sync
 sam-features mix job result output: sync
     {{ quote(python) }} -m harmonic_analysis.sam_cli features {{ quote(mix) }} {{ quote(job) }} {{ quote(result) }} --output {{ quote(output) }}
 
+# Measure every preset's GPU cost headless (resumable: Ctrl-C pauses, rerunning resumes); options as for harmonic presets budget.
+presets-budget *options: build
+    {{ quote(python) }} -m harmonic_analysis.command presets budget "$@"
+
 # Measure frame times, seeks, and the output queue on a real display (plays audio, ~10 min).
 perf-desktop bundle=default_bundle display=":0" duration="60": build
     {{ quote(python) }} -m harmonic_analysis.frame_perf run {{ quote(bundle) }} --player {{ quote(player) }} --display {{ quote(display) }} --duration {{ quote(duration) }}
