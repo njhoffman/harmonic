@@ -5,6 +5,23 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-29
+
+### Added
+
+- The player draws lyrics and the track title in an installed font, so accented letters,
+  Cyrillic, Greek, CJK and other scripts show as written, in mixed case. fontconfig picks
+  the sans-serif face, and for a character it lacks, a sans-serif face that has it;
+  FreeType renders glyphs at the window's pixel density into one texture. The rest of the
+  interface keeps the pixel font. Render checks print the font file used.
+
+### Changed
+
+- Building the player needs the FreeType and fontconfig development files (CI installs
+  `libfreetype-dev`, `libfontconfig-dev` and `fonts-dejavu-core`). Without a usable font at
+  run time, the player says so and draws titles and lyrics in the pixel font. Scripts that
+  need shaping (Arabic, Devanagari) draw unjoined for now.
+
 ## [0.32.0] - 2026-12-29
 
 ### Added
@@ -1170,7 +1187,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.32.0...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.33.0...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1249,3 +1266,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.30.2]: https://github.com/njhoffman/harmonic/tree/v0.30.2
 [0.31.0]: https://github.com/njhoffman/harmonic/tree/v0.31.0
 [0.32.0]: https://github.com/njhoffman/harmonic/tree/v0.32.0
+[0.33.0]: https://github.com/njhoffman/harmonic/tree/v0.33.0

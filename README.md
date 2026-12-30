@@ -182,7 +182,8 @@ of the Harmonic application version.
 
 The initial target is Linux with a C++20 compiler, CMake 3.24+, Ninja, pkg-config,
 OpenGL development files, FFmpeg development libraries (`libavformat`, `libavcodec`,
-`libavutil`, `libswresample`), JsonCpp development files, FFmpeg/ffprobe, and uv.
+`libavutil`, `libswresample`), JsonCpp, FreeType and fontconfig development files,
+at least one installed sans-serif font, FFmpeg/ffprobe, and uv.
 
 ```sh
 uv sync --cache-dir .cache/uv
@@ -801,8 +802,18 @@ saves it, rewriting only `correction`. A missing lyrics file is silent; a
 broken one is reported and playback continues. `--lyrics FILE` shows another
 file and `--no-lyrics` skips the lookup. Check modes (`--inspect`,
 `--render-check`, `--compositor-check`) read only `--lyrics`, so saved lyrics
-never change their output. The 5x7 font is ASCII-only and uppercase, so other
-characters draw as `?` until the Unicode font lands (TODO.md).
+never change their output.
+
+Lyrics and the track title use an installed font, so accents and other scripts
+draw as written: fontconfig picks its sans-serif face, and for a character that
+face lacks, a sans-serif face that has it (CJK, for example). FreeType renders
+the glyphs at the window's pixel density into one texture. The rest of the
+interface keeps the 5x7 pixel font. Render checks print the font file they
+used, so frames are comparable only between machines with the same fonts.
+Without a usable font the player says so once and draws titles and lyrics in
+the pixel font (uppercase, `?` for other characters). Text is not shaped yet:
+scripts whose letters join or reorder, such as Arabic or Devanagari, draw
+unjoined.
 
 ## Bundle contract: schema versions 1-4
 

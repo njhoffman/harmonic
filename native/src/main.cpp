@@ -290,6 +290,7 @@ int main(int argc, char** argv) {
         struct QuitSDL { ~QuitSDL() { SDL_Quit(); } } quit;
         if (video_check) {
             harmonic::Renderer renderer(1280, 720, true);
+            if (!renderer.font_file().empty()) std::cout << "🔵 Text font: " << renderer.font_file() << '\n';
             if (lyrics) renderer.set_lyrics(&*lyrics, lyrics->offset_ms / 1000, "");
             renderer.set_residuals(options.residuals);
             renderer.set_raw_sources(options.raw_sources);

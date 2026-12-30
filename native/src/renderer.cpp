@@ -8,6 +8,7 @@
 #include <cmath>
 #include <fstream>
 #include <iomanip>
+#include <iostream>
 #include <sstream>
 #include <stdexcept>
 #include <unordered_map>
@@ -89,17 +90,25 @@ Renderer::Renderer(int width, int height, bool hidden) {
     const char* vertex = R"GLSL(#version 330 core
 layout(location=0) in vec2 position;
 layout(location=1) in vec4 color;
+layout(location=2) in vec2 texcoord;
 uniform vec2 resolution;
 out vec4 fragment_color;
+out vec2 fragment_texcoord;
 void main() {
     gl_Position = vec4(position.x / resolution.x * 2.0 - 1.0,
                        1.0 - position.y / resolution.y * 2.0, 0.0, 1.0);
     fragment_color = color;
+    fragment_texcoord = texcoord;
 })GLSL";
     const char* fragment = R"GLSL(#version 330 core
 in vec4 fragment_color;
+in vec2 fragment_texcoord;
+uniform sampler2D atlas;
 out vec4 output_color;
-void main() { output_color = fragment_color; }
+void main() {
+    float coverage = fragment_texcoord.x < 0.0 ? 1.0 : texture(atlas, fragment_texcoord).r;
+    output_color = vec4(fragment_color.rgb, fragment_color.a * coverage);
+}
 )GLSL";
     const auto vs = compile(GL_VERTEX_SHADER, vertex), fs = compile(GL_FRAGMENT_SHADER, fragment);
     program_ = glCreateProgram();
@@ -112,6 +121,7 @@ void main() { output_color = fragment_color; }
     glGetProgramiv(program_, GL_LINK_STATUS, &good);
     if (!good) throw std::runtime_error("Could not link the graph shaders");
     resolution_ = glGetUniformLocation(program_, "resolution");
+    atlas_ = glGetUniformLocation(program_, "atlas");
     glGenVertexArrays(1, &vao_);
     glGenBuffers(1, &vbo_);
     glBindVertexArray(vao_);
@@ -120,12 +130,21 @@ void main() { output_color = fragment_color; }
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), nullptr);
     glEnableVertexAttribArray(1);
     glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(2 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(6 * sizeof(float)));
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    // Unicode text is optional: without a usable font, titles and lyrics use the pixel font.
+    try {
+        font_ = std::make_unique<TextFont>();
+    } catch (const std::exception& error) {
+        std::cerr << "🟡 Unicode text unavailable (" << error.what() << "); using the pixel font\n";
+    }
 }
 
 Renderer::~Renderer() {
     if (context_) {
+        font_.reset();
         glDeleteBuffers(1, &vbo_);
         glDeleteVertexArrays(1, &vao_);
         glDeleteProgram(program_);
@@ -172,10 +191,53 @@ void Renderer::text(float x, float y, const std::string& value, float scale, flo
     }
 }
 
+void Renderer::unicode_text(float x, float y, const std::string& value, float size, float max_width,
+                            float r, float g, float b) {
+    if (!font_) {
+        // The pixel font is 7 cells high and 6 wide per character.
+        const float scale = size / 10;
+        text(x, y + size * 0.15f, fit_glyphs(value, static_cast<std::size_t>(std::max(0.0f, max_width / (6 * scale)))),
+             scale, r, g, b);
+        return;
+    }
+    // Rasterize at the window's pixel density so text stays sharp on HiDPI displays.
+    const int pixels = std::max(4, static_cast<int>(std::lround(size * density_)));
+    const float to_logical = 1 / density_;
+    const auto codepoints = utf8_codepoints(value);
+    auto advance_of = [&](char32_t codepoint) { return font_->glyph(codepoint, pixels).advance * to_logical; };
+    std::size_t count = codepoints.size();
+    float total = 0;
+    for (const auto codepoint : codepoints) total += advance_of(codepoint);
+    const bool cut = total > max_width;
+    if (cut) {
+        const float room = max_width - 3 * advance_of(U'.');
+        float used = 0;
+        for (count = 0; count < codepoints.size() && used + advance_of(codepoints[count]) <= room; ++count)
+            used += advance_of(codepoints[count]);
+    }
+    const float baseline = y + font_->ascender(pixels) * to_logical;
+    auto draw_glyph = [&](char32_t codepoint) {
+        const auto& glyph = font_->glyph(codepoint, pixels);
+        if (glyph.width > 0) {
+            const float left = x + glyph.left * to_logical, top = baseline - glyph.top * to_logical;
+            const float right = left + glyph.width * to_logical, bottom = top + glyph.height * to_logical;
+            vertices_.insert(vertices_.end(), {
+                {left, top, r, g, b, 1, glyph.u0, glyph.v0}, {right, top, r, g, b, 1, glyph.u1, glyph.v0},
+                {left, bottom, r, g, b, 1, glyph.u0, glyph.v1}, {right, top, r, g, b, 1, glyph.u1, glyph.v0},
+                {right, bottom, r, g, b, 1, glyph.u1, glyph.v1}, {left, bottom, r, g, b, 1, glyph.u0, glyph.v1},
+            });
+        }
+        x += glyph.advance * to_logical;
+    };
+    for (std::size_t i = 0; i < count; ++i) draw_glyph(codepoints[i]);
+    if (cut) for (int i = 0; i < 3; ++i) draw_glyph(U'.');
+}
+
 void Renderer::draw(const Bundle& bundle, double seconds, bool paused, double offset, bool relative, View view) {
     int width, height, pixels_w, pixels_h;
     SDL_GetWindowSize(window_, &width, &height);
     SDL_GetWindowSizeInPixels(window_, &pixels_w, &pixels_h);
+    density_ = width > 0 ? std::max(1.0f, static_cast<float>(pixels_w) / width) : 1.0f;
     // projectM owns its GL state. Establish the complete UI state each frame.
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glDrawBuffer(GL_BACK);
@@ -204,10 +266,7 @@ void Renderer::draw(const Bundle& bundle, double seconds, bool paused, double of
     text(left, 26, "HARMONIC", 3, 0.88f, 0.94f, 0.96f);
     text(left + 186, 34, view == View::graphs ? (bundle.sources.empty() ? "/ MIX INSPECTOR" : "/ SOURCE INSPECTOR") :
         (view == View::combined ? "/ PROJECTM + GRAPHS" : "/ PROJECTM"), 1.5f, 0.43f, 0.56f, 0.65f);
-    std::string title = bundle.audio_path.stem().string();
-    const auto max_title = static_cast<std::size_t>((span - 240) / 12);
-    title = fit_glyphs(title, max_title);
-    text(left, 69, title, 2, 0.85f, 0.9f, 0.94f);
+    unicode_text(left, 63, bundle.audio_path.stem().string(), 21, span - 240, 0.85f, 0.9f, 0.94f);
     text(width - 240, 70, time_text(seconds) + " / " + time_text(bundle.duration()), 2, 0.25f, 0.88f, 0.75f);
     const double feature_time = std::clamp(seconds + offset, 0.0, static_cast<double>(bundle.sample_count - 1) / sample_rate);
     const float rms = bundle.interpolate(bundle.rms, feature_time);
@@ -374,9 +433,8 @@ void Renderer::draw(const Bundle& bundle, double seconds, bool paused, double of
         const double lyric_time = seconds + offset - lyrics_offset_;
         const auto* line = lyrics_->at(lyric_time);
         const auto* next = lyrics_->after(lyric_time);
-        if (line) text(left, 674, fit_glyphs(line->text, static_cast<std::size_t>(span / 12)), 2, 0.93f, 0.95f, 0.97f);
-        if (next) text(left, 700, fit_glyphs(next->text, static_cast<std::size_t>((span - 300) / 7.8f)), 1.3f,
-                       0.43f, 0.56f, 0.65f);
+        if (line) unicode_text(left, 668, line->text, 23, span, 0.93f, 0.95f, 0.97f);
+        if (next) unicode_text(left, 697, next->text, 16, span - 300, 0.43f, 0.56f, 0.65f);
         if (std::abs(lyrics_offset_) >= 0.0005 || !lyrics_label_.empty())
             text(width - left - 270, 700, "LYRICS " + std::string(lyrics_offset_ > 0 ? "+" : "") +
                  number(lyrics_offset_ * 1000, 0) + " MS" + (lyrics_label_.empty() ? "" : " " + lyrics_label_),
@@ -388,6 +446,9 @@ void Renderer::draw(const Bundle& bundle, double seconds, bool paused, double of
     }
     glUseProgram(program_);
     glUniform2f(resolution_, width, height);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, font_ ? font_->texture() : 0);
+    glUniform1i(atlas_, 0);
     glBindVertexArray(vao_);
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
     glBufferData(GL_ARRAY_BUFFER, vertices_.size() * sizeof(Vertex), vertices_.data(), GL_STREAM_DRAW);

@@ -579,11 +579,17 @@ Local evidence is ignored by Git. See the
   (lrclib.net/docs), write the same `harmonic.lyrics.v1` file with the
   provider in `source`, and keep it opt-in (network). Check that its terms
   allow local caching before using it.
-- [~] **Support Unicode text rendering** (p2) [feature] (added 2026-10-22)
+- [x] **Support Unicode text rendering** (p2) [feature] (added 2026-10-22) (done 2026-12-29 21:20)
   Replace the ASCII bitmap font before translated lyrics/non-ASCII metadata.
   **Plan (owner, 2026-12-29):** FreeType + fontconfig (system libraries; a
   font per character, nothing bundled), for lyrics and titles only; the HUD
   keeps the pixel font. No shaping yet.
+  **Done (v0.33.0):** as planned, with the pixel font as the fallback when no
+  font loads. Render-check frames show accents, Cyrillic, Greek and Japanese.
+- [ ] **Shape complex scripts in player text** (p3) [feature] (added 2026-12-29)
+  Lyrics and titles in Arabic, Hebrew or Indic scripts draw letters unjoined
+  and in logical order. Add HarfBuzz shaping (and bidi for right-to-left)
+  to `Renderer::unicode_text` when such lyrics are actually used.
 - [ ] **Evaluate one mood/genre tagger** (p2) [feature] (added 2026-10-22)
   Recheck provider availability/terms, retain scored labels and provenance, and
   keep inferred context distinct from measured activity and user overrides.

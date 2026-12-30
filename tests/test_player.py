@@ -255,6 +255,40 @@ class NativeIntegrationTests(unittest.TestCase):
             frames[name] = output.read_bytes()
         self.assertNotEqual(frames["plain"], frames["lyrics"])
 
+    def render_lyrics(self, text: str, name: str, **environment) -> tuple[bytes, str]:
+        document = self.lyrics_document()
+        document["lines"][0]["text"] = text
+        path = self.write_lyrics(document, self.root / f"{name}.json")
+        output = self.root / f"{name}.ppm"
+        result = subprocess.run([str(PLAYER), str(self.manifest_path), "--render-check", str(output),
+                                 "--start", "0.7", "--lyrics", str(path)], text=True, capture_output=True,
+                                timeout=20, env=dict(os.environ, SDL_AUDIODRIVER="dummy",
+                                                     XDG_CONFIG_HOME=str(self.root / "config"), **environment))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return output.read_bytes(), result.stdout + result.stderr
+
+    @unittest.skipUnless(shutil.which("fc-match") and subprocess.run(
+        ["fc-match", "-f", "%{file}", "sans-serif"], capture_output=True, text=True).stdout,
+        "fontconfig has no sans-serif font")
+    def test_unicode_lyrics_use_a_font_not_question_marks(self):
+        accented, output = self.render_lyrics("Caf\u00e9", "accented")
+        self.assertIn("Text font: ", output)
+        self.assertNotEqual(accented, self.render_lyrics("Caf?", "question")[0])
+        self.assertNotEqual(accented, self.render_lyrics("Cafe", "plain")[0])
+        # Lowercase is drawn as lowercase now, not folded to the pixel font's capitals.
+        self.assertNotEqual(self.render_lyrics("cafe", "lower")[0], self.render_lyrics("CAFE", "upper")[0])
+        # A lone surrogate becomes invalid UTF-8 in the player; it draws as a replacement character.
+        self.assertTrue(self.render_lyrics("Caf\udcff \u65e5\u672c", "invalid")[0].startswith(b"P6"))
+
+    def test_without_fonts_the_pixel_font_draws_the_text(self):
+        config = self.root / "fonts.conf"
+        config.write_text('<?xml version="1.0"?><fontconfig><cachedir>' + str(self.root / "fc-cache") +
+                          "</cachedir></fontconfig>")
+        frame, output = self.render_lyrics("Caf\u00e9 \udcff", "fallback", FONTCONFIG_FILE=str(config))
+        self.assertIn("Unicode text unavailable", output)
+        self.assertNotIn("Text font: ", output)
+        self.assertTrue(frame.startswith(b"P6"))
+
     def test_playback_finds_its_lyrics_and_survives_broken_ones(self):
         report = str(self.root / "frames.json")
         path = self.write_lyrics(self.lyrics_document())

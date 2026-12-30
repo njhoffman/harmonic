@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(harmonic VERSION 0.32.0 LANGUAGES C CXX)
+project(harmonic VERSION 0.33.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -8,6 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavformat libavcodec libavutil libswresample)
 pkg_check_modules(JSONCPP REQUIRED IMPORTED_TARGET jsoncpp)
+pkg_check_modules(FONTS REQUIRED IMPORTED_TARGET freetype2 fontconfig)
 find_package(OpenGL REQUIRED)
 find_package(SDL3 3.2 QUIET CONFIG)
 if(NOT SDL3_FOUND)
@@ -68,12 +69,12 @@ add_executable(harmonic-player
     native/src/main.cpp native/src/audio.cpp native/src/bundle.cpp
     native/src/transport.cpp native/src/renderer.cpp native/src/preset_renderer.cpp
     native/src/compositor_check.cpp native/src/frame_timer.cpp native/src/calibration.cpp
-    native/src/lyrics.cpp)
+    native/src/lyrics.cpp native/src/font.cpp)
 target_include_directories(harmonic-player PRIVATE native/include)
 target_compile_definitions(harmonic-player PRIVATE GL_GLEXT_PROTOTYPES HARMONIC_VERSION="${PROJECT_VERSION}")
 target_compile_options(harmonic-player PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(harmonic-player PRIVATE SDL3::SDL3 OpenGL::GL
-    PkgConfig::FFMPEG PkgConfig::JSONCPP ${HARMONIC_ARROW_TARGET})
+    PkgConfig::FFMPEG PkgConfig::JSONCPP PkgConfig::FONTS ${HARMONIC_ARROW_TARGET})
 
 option(HARMONIC_PROJECTM "Enable optional projectM playback when supported by the installed library" ON)
 option(HARMONIC_PROJECTM_CHECK "Build the optional libprojectM preset checker when installed" ON)
@@ -93,7 +94,7 @@ if(HARMONIC_PROJECTM OR HARMONIC_PROJECTM_CHECK)
         endif()
         if(HARMONIC_PROJECTM_CHECK)
             add_executable(harmonic-projectm-check native/src/projectm_check.cpp
-                native/src/audio.cpp native/src/bundle.cpp native/src/renderer.cpp native/src/lyrics.cpp)
+                native/src/audio.cpp native/src/bundle.cpp native/src/renderer.cpp native/src/lyrics.cpp native/src/font.cpp)
             target_include_directories(harmonic-projectm-check PRIVATE native/include)
             target_compile_definitions(harmonic-projectm-check PRIVATE GL_GLEXT_PROTOTYPES
                 HARMONIC_VERSION="${PROJECT_VERSION}")
@@ -102,7 +103,7 @@ if(HARMONIC_PROJECTM OR HARMONIC_PROJECTM_CHECK)
             endif()
             target_compile_options(harmonic-projectm-check PRIVATE -Wall -Wextra -Wpedantic)
             target_link_libraries(harmonic-projectm-check PRIVATE SDL3::SDL3 OpenGL::GL
-                libprojectM::projectM PkgConfig::FFMPEG PkgConfig::JSONCPP ${HARMONIC_ARROW_TARGET})
+                libprojectM::projectM PkgConfig::FFMPEG PkgConfig::JSONCPP PkgConfig::FONTS ${HARMONIC_ARROW_TARGET})
         endif()
     else()
         message(STATUS "libprojectM 4 not found; building the player without optional preset support")

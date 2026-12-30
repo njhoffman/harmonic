@@ -118,6 +118,31 @@ private:
     std::string callback_error_;
 };
 
+// UTF-8 to code points; an invalid byte becomes U+FFFD.
+std::vector<char32_t> utf8_codepoints(const std::string& text);
+
+// Glyphs from installed fonts: fontconfig's sans-serif face, and for a character it lacks
+// the sans-serif face that has it. Rasterized by FreeType into one R8 atlas texture; needs
+// a current GL context. No shaping: scripts that join or reorder letters draw unjoined.
+class TextFont {
+public:
+    struct Glyph {
+        float advance = 0, left = 0, top = 0, width = 0, height = 0;  // pixels; top is above the baseline
+        float u0 = 0, v0 = 0, u1 = 0, v1 = 0;                         // atlas coordinates; empty when width is 0
+    };
+    TextFont();
+    ~TextFont();
+    TextFont(const TextFont&) = delete;
+    TextFont& operator=(const TextFont&) = delete;
+    const Glyph& glyph(char32_t codepoint, int pixel_size);
+    float ascender(int pixel_size);
+    unsigned int texture() const;
+    const std::string& primary_file() const;
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
 class Renderer {
 public:
     Renderer(int width, int height, bool hidden);
@@ -131,6 +156,8 @@ public:
     // Shown after the offset readout: where the current offset came from.
     void set_offset_label(std::string value) { offset_label_ = std::move(value); }
     // Lyrics drawn in the footer; nullptr hides them. Offset in seconds; label as for the feature offset.
+    // The font file for Unicode text, or empty when the pixel font stands in.
+    std::string font_file() const { return font_ ? font_->primary_file() : ""; }
     void set_lyrics(const Lyrics* lyrics, double offset, std::string label) {
         lyrics_ = lyrics;
         lyrics_offset_ = offset;
@@ -145,13 +172,20 @@ public:
     static constexpr float timeline_left = 42, timeline_top = 470;
 
 private:
-    struct Vertex { float x, y, r, g, b, a; };
+    // u < 0: a solid color; otherwise the color's alpha times the glyph atlas at (u, v).
+    struct Vertex { float x, y, r, g, b, a, u = -1, v = -1; };
     void rect(float x, float y, float w, float h, float r, float g, float b, float a = 1);
     void text(float x, float y, const std::string& value, float scale, float r, float g, float b);
+    // Unicode text in the installed sans-serif font, its top at y, cut with "..." to fit
+    // max_width; the pixel font (uppercase, '?' for other characters) when no font loaded.
+    void unicode_text(float x, float y, const std::string& value, float size, float max_width,
+                      float r, float g, float b);
     SDL_Window* window_ = nullptr;
     SDL_GLContext context_ = nullptr;
     unsigned int program_ = 0, vao_ = 0, vbo_ = 0;
-    int resolution_ = -1;
+    int resolution_ = -1, atlas_ = -1;
+    std::unique_ptr<TextFont> font_;
+    float density_ = 1;
     bool residuals_ = false;
     bool raw_ = false;
     std::string offset_label_;
