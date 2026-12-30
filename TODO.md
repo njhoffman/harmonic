@@ -32,7 +32,7 @@ Local evidence is ignored by Git. See the
 
 ## Separation quality and playback gates (P1)
 
-- [x] **Make vocal benchmark scoring account for DC offset** (p1) [bug]
+- [x] **Make vocal benchmark scoring account for DC offset** (p1) [bug] (done 2026-11-26 01:14)
   Use mean-centered waveforms for reference gains, RMS errors, active-window
   vocal scores, and the absence check. Retain raw levels and the removed
   means in the report. Preserve sample positions and the original WAVs.
@@ -41,7 +41,7 @@ Local evidence is ignored by Git. See the
   `harmonic.sam-vocal-benchmark.v2` uses whole-excerpt means and keeps `raw`
   metrics and `means`. Silent, constant-only, and constant-input cases raise
   errors. Covered by `tests/test_sam_benchmark.py`.
-- [x] **Re-score the three archived reference runs** (p1) [test]
+- [x] **Re-score the three archived reference runs** (p1) [test] (done 2026-11-26 01:14)
   Reuse the validated mix, vocal-only, and accompaniment-only outputs under
   `data/aws-gpu/vocal-benchmark-run/output/results/`. Compare with the saved
   `scores/dc-offset-diagnostics.json`. Verify that the regular scorer shows
@@ -54,7 +54,7 @@ Local evidence is ignored by Git. See the
   Guitar-only gives 96.4% and fails. The earlier guitar controls in
   `data/aws-gpu/vocal-followup/scores-v2/` give 94.0% and 97.1% centered
   (52.2% and 60.6% raw) and also fail.
-- [x] **Add a conventional unaccompanied singing reference** (p1) [test]
+- [x] **Add a conventional unaccompanied singing reference** (p1) [test] (done 2026-11-26 02:13)
   Select a clearly licensed recording of conventional singing and pair it
   with an aligned accompaniment reference. Prepare the mixed, vocal-only,
   and accompaniment-only cases. After validating the scorer on archived
@@ -64,7 +64,7 @@ Local evidence is ignored by Git. See the
   worker guide). The failure reproduces on conventional singing: vocal-only
   target gain is 0.19 (Arise) and 0.43–0.47 (Al James), with Angels at 0.66–0.94.
   In mixes the vocal is extracted at 0.77–0.97.
-- [ ] **Review full-song vocal consistency and seams** (p1) [test]
+- [ ] **Review full-song vocal consistency and seams** (p1) [test] (added 2026-11-19)
   Compare the aligned 72–98 second source, vocal target, and residual clips
   in `data/source-check-v0.12.0/vocal-review/`. Check whether a vocal phrase
   fades out of the target or stays in the residual at 80–90 seconds. Then
@@ -99,7 +99,7 @@ Local evidence is ignored by Git. See the
   chunk-aligned). Both 10 s versions switched instruments every few chunks
   and left vocal in the residual (1:45, 2:35). Follow-ups: "Gate vocal targets
   where presence is low" and "Even out chunk-to-chunk bleed in vocal targets".
-- [x] **Establish a consistent context and prompt policy** (p1) [test]
+- [x] **Establish a consistent context and prompt policy** (p1) [test] (done 2026-12-03 18:12)
   The 80–90 second repeat reproduced the dropout. The owner heard the phrase
   in the 75–95 second target with bass bleed and quieter vocals in its residual.
   The 78–88 second target mostly contained drums despite its higher RMS.
@@ -150,7 +150,7 @@ Local evidence is ignored by Git. See the
   even though 10 s scored slightly better on MUSDB18 (0.880 against 0.862).
   Bass keeps the same 20 s chunks for now: MUSDB favoured 10 s for bass, and
   per-target chunk lengths would need separate plans.
-- [ ] **Gate vocal targets where presence is low** (p1) [feature]
+- [ ] **Gate vocal targets where presence is low** (p1) [feature] (added 2026-12-03)
   On Billie Jean the `singing voice` target carries the mix before the vocal
   enters (presence 0.08 at 15-23 s), and MUSDB absent targets are always filled
   with a whole instrument. Decide whether the gate belongs in the feature
@@ -169,7 +169,7 @@ Local evidence is ignored by Git. See the
   Over 134 MUSDB18 tracks (2026-12-04) the best `singing voice` threshold is
   0.40 (90% 0.38-0.44; 0.36 now) and `drums playing` 0.18 (0.14-0.24; 0.16
   now). Consider 0.40 for vocals with the gate review.
-- [ ] **Even out chunk-to-chunk bleed in vocal targets** (p2) [test]
+- [ ] **Even out chunk-to-chunk bleed in vocal targets** (p2) [test] (added 2026-12-03)
   The Billie Jean `singing voice` 20s target keeps differing amounts of bass,
   keyboard and drums from one chunk to the next (owner, 2026-12-03). A
   bass-band share step at 126 s falls on a seam. Measure each chunk's band
@@ -205,13 +205,13 @@ Local evidence is ignored by Git. See the
   where either steps most: 80, 145, 236 and 271 s. **Owner listening
   pending;** the default stays 20s/2s until then. The first attempt (`song-policy-v0.26/`)
   stopped on the justfile `HOME` bug fixed in v0.26.1.
-- [x] **Build a reference-based vocal benchmark** (p1) [test]
+- [x] **Build a reference-based vocal benchmark** (p1) [test] (done 2026-11-26 00:07)
   Prepare mixture, vocal-only, and accompaniment-only jobs from aligned
   stems. Validate job and result identity, score reference contributions,
   and localize missed vocals on the sample grid. Both saved guitar controls
   failed the absence check. All three prepared reference jobs completed on
   Blackwell and were scored locally.
-- [x] **Check contrasting recordings and absent instruments** (p1) [test]
+- [x] **Check contrasting recordings and absent instruments** (p1) [test] (done 2026-12-03 15:23)
   The owner heard only singing in the target and only piano in the residual
   at both window lengths in Leon Lishner and Roger Nelson's 26–32 second
   voice-and-piano excerpt. The acoustic-guitar control has substantial
@@ -251,7 +251,7 @@ Local evidence is ignored by Git. See the
   first-second misses are model errors at the job start; in set 17 a faint voice
   appears about 2 s after the flagged second, so that window is a false alarm
   next to a brief real vocal.
-- [ ] **Find a bass presence prompt that does not fire on guitar** (p2) [test]
+- [ ] **Find a bass presence prompt that does not fire on guitar** (p2) [test] (added 2026-12-03)
   Owner listening (2026-12-03) heard guitar in every absent-bass target that
   `bass guitar playing` presence scored 0.66-0.99 (sets 6, 9, 12, 25, 26). Score
   alternative presence prompts ("bass", "bass line", "electric bass", "low bass
@@ -283,7 +283,7 @@ Local evidence is ignored by Git. See the
   (`review.m3u`, 12 sets of 10 s: 4 misses, 4 false alarms, 4 where only
   `bass guitar playing` fires; each plays input, the bass or other stem, both
   targets and the `low bass notes` residual).
-- [x] **Keep chunk-edge presence out of stitched songs** (p2) [feature]
+- [x] **Keep chunk-edge presence out of stitched songs** (p2) [feature] (done 2026-12-03 18:33)
   `singing voice` presence misses 27% of first-second vocal windows of a job
   against 7% inside (wide run, 2026-12-03). `stitch_presence` in `sam_chunks.py`
   blends the 2 s overlap with the waveform crossfade, so each chunk's weak
@@ -300,7 +300,7 @@ Local evidence is ignored by Git. See the
   most 0.12 and flips 5 frames across 0.36 (54 s, 199 s), and the gate opens one
   frame fewer. 10s/2s changes at most 0.25 and flips 32 frames. Ground truth
   needs stems, so the MUSDB first/last-second rates are the evidence.
-- [x] **Validate instrument-level timing and relative gain** (p1) [test]
+- [x] **Validate instrument-level timing and relative gain** (p1) [test] (done 2026-11-26 02:13)
   Adapter preservation is verified, but model timing/gain against recognizable
   transients still needs review. Excerpt target-plus-residual lag measured zero
   within ±100 ms; reconstruction RMS error was 0.091–0.093 against source RMS
@@ -311,7 +311,7 @@ Local evidence is ignored by Git. See the
   and the maximum is 4 samples (0.08 ms), so no latency correction is needed.
   Mix gains are vocals 0.77–0.97, drums 0.74–0.91, and bass 0.93–0.97. The
   under-extraction varies by song, so no gain correction is applied.
-- [x] **Add a source-presence signal for absent targets** (p1) [feature]
+- [x] **Add a source-presence signal for absent targets** (p1) [feature] (done 2026-11-26 04:47)
   SAM always returns content for a prompt; the absent-target MUSDB18 cases
   measured 38–77% of input RMS, mostly bass. Target RMS cannot show whether a
   source is present. Evaluate cues such as similarity between the vocal and
@@ -338,7 +338,7 @@ Local evidence is ignored by Git. See the
   bundles carry raw probabilities with provenance; older results read as
   presence unknown; bass is flagged `low_confidence`; the source inspector
   shows the probability. Verified end to end on a Blackwell GPU.
-- [ ] **Choose per-source presence thresholds for scenes** (p2) [feature]
+- [ ] **Choose per-source presence thresholds for scenes** (p2) [feature] (added 2026-11-26)
   The bundle stores raw probabilities. Pick scene thresholds (vocals about 0.2
   on MUSDB18) and decide how scenes treat `low_confidence` bass and
   `unbenchmarked` prompts. Validate on Billie Jean by listening.
@@ -363,7 +363,7 @@ Local evidence is ignored by Git. See the
   At the global cutoffs, 11 of 16 tracks lose 0.03 balanced accuracy or less on
   vocals; 5 lose 0.07-0.11 (AM Contra, Motor Tapes, Nerve 9, PR - Happy Daze,
   Secretariat). Selection groups do not predict the best cutoff.
-- [x] **Test adaptive per-song presence thresholds** (p2) [test]
+- [x] **Test adaptive per-song presence thresholds** (p2) [test] (done 2026-12-03 21:03)
   Each method picks one track's cutoff from that track's own presence values,
   with no labels (`data/aws-gpu/musdb-wide-run/adaptive/study.py`,
   `results.json`). Mean balanced accuracy over 16 tracks, all cases:
@@ -378,7 +378,7 @@ Local evidence is ignored by Git. See the
   about 0.03 remains that no label-free method closed. **Decision:** keep the
   fixed cutoffs. Revisit with a model of material type, or with listening
   labels, rather than with a song's presence distribution.
-- [x] **Measure 1080p frame times and output latency on the desktop** (p1) [perf]
+- [x] **Measure 1080p frame times and output latency on the desktop** (p1) [perf] (done 2026-11-26 11:21)
   Measure target-GPU frame times, stutters, and physical-output timing after
   seeks. Investigate the known GLX search-path warning involving `~/.local/lib`.
   Existing software-renderer and dummy-audio checks are separate evidence.
@@ -390,7 +390,7 @@ Local evidence is ignored by Git. See the
   (1440p). Output latency is a software-chain estimate only (see the loopback
   item). The GLX runtime-path warning no longer appears: `~/.local/lib` holds no
   GL libraries.
-- [x] **Calibrate the audio/picture offset per output device** (p1) [bug]
+- [x] **Calibrate the audio/picture offset per output device** (p1) [bug] (done 2026-11-26 11:50)
   The clock subtracts only SDL's 16 ms device buffer. The ALSA hardware queue
   behind PipeWire holds a median 28-29 ms, and the picture needs at least one
   16.7 ms refresh plus a picom frame when windowed. The real offset is unknown in
@@ -402,12 +402,12 @@ Local evidence is ignored by Git. See the
   `--offset-ms N --save-offset` saves one without playing. Frame reports
   record the applied offset and its source. The owner still needs to save a
   value for the Xonar output.
-- [ ] **Measure physical audio/picture offset with a loopback** (p1) [test]
+- [ ] **Measure physical audio/picture offset with a loopback** (p1) [test] (added 2026-11-26)
   Saved offsets are tuned by ear. The frame report adds up reported queues
   only; DAC, sound-server buffering beyond ALSA, and panel latency are
   unmeasured. Add a flash-and-click calibration view, record it with a camera
   or microphone at the desk, and save the result with `--save-offset`.
-- [ ] **Accept preset seek latency; revisit with drag-to-scrub** (p3) [perf]
+- [ ] **Accept preset seek latency; revisit with drag-to-scrub** (p3) [perf] (added 2026-11-26)
   Every seek with a preset leaves a 93-110 ms gap before the next presented
   frame (preset reset and first draw while the clock is held; graphs-only seeks
   settle in about 33 ms). Keep showing the last frame or the graphs while the
@@ -435,11 +435,11 @@ Local evidence is ignored by Git. See the
   Revisit if drag-to-scrub is added: reuse the engine while dragging and do one
   fresh restart on release. In-playback preset switching (scene controller)
   uses projectM's own transitions and is unaffected.
-- [ ] **Set a preset GPU budget for the GTX 960** (p2) [perf]
+- [ ] **Set a preset GPU budget for the GTX 960** (p2) [perf] (added 2026-11-26)
   The heaviest library preset needs GPU p99 59 ms at 1080p and 94 ms at 1440p.
   Use per-preset GPU time from frame reports to filter or rank presets before
   the scene controller picks them.
-- [ ] **Re-measure frame pacing on a quiet desktop** (p3) [test]
+- [ ] **Re-measure frame pacing on a quiet desktop** (p3) [test] (added 2026-11-26)
   Steady playback still shows 1-4 stalls a minute (47-121 ms) with the swap
   call blocked while CPU and GPU time stay small. picom, Chrome, glava, and four
   mpv clients shared the GPU. Repeat `just perf-desktop` with them closed, and
@@ -456,12 +456,12 @@ Local evidence is ignored by Git. See the
 
 ## Processing reliability and scale (P2)
 
-- [ ] **Define shared SAM cache and cross-version compatibility** (p2) [feature]
+- [ ] **Define shared SAM cache and cross-version compatibility** (p2) [feature] (added 2026-11-19)
   Job-local resume validates code and recorded runtime identity. Evaluate
   content-level dependency fingerprints and compatibility across versions before
   registering SAM artifacts in the mix-only catalog. Full source hashes also
   invalidate reuse after docstring edits.
-- [ ] **Evaluate finer checkpoints and OOM recovery** (p2) [feature]
+- [ ] **Evaluate finer checkpoints and OOM recovery** (p2) [feature] (added 2026-11-19)
   Per-prompt checkpoints now atomically preserve completed target/residual pairs,
   validate their run binding and audio on resume, and skip completed prompts.
   Synthetic interruption/OOM recovery is tested. Real CUDA OOM recovery passed
@@ -469,55 +469,55 @@ Local evidence is ignored by Git. See the
   checkpoints reused, 16/18 WAVs bitwise equal, the interrupted prompt within
   -126 dBFS; workers/sam_audio/README.md). Remaining: account for
   startup/model scratch outside the bound output.
-- [x] **Keep Python and native provenance validation in agreement** (p2) [test]
+- [x] **Keep Python and native provenance validation in agreement** (p2) [test] (done 2026-11-20 17:20)
   Shared full-song bundle fixtures verify that both readers reject missing chunk
   indices, invalid job/model/worker hashes, mismatched run bindings, malformed
   auxiliary revisions, invalid codec hops, inconsistent chunk prompts, missing
   trim metadata, and negative levels.
-- [x] **Set up Claude Code project files and GitHub release publishing** (p2) [chore]
+- [x] **Set up Claude Code project files and GitHub release publishing** (p2) [chore] (done 2026-11-26 00:46)
   `CLAUDE.md` imports `AGENTS.md` and adds Claude-specific notes, and
   `.claude/settings.json` holds the command allowlist. `just release` now
   fetches tags, accepts a summary and trailer, and runs `just publish-release`,
   which builds notes from `scripts/version.py notes` (covered by
   `tests/test_version.py`).
-- [ ] **Bound memory for long recordings** (p2) [perf]
+- [ ] **Bound memory for long recordings** (p2) [perf] (added 2026-11-19)
   Worker plan validation and inspection now stream PCM checks by chunk.
   Stitching now bounds float64 scratch to a chunk/overlap and measures levels
   blockwise; its mono source and float32 outputs still grow with track length.
   Feature extraction and playback still load whole tracks. Continue reducing
   those allocations; the broader bounded-memory task remains incomplete.
-- [ ] **Add validated artifact retention and cleanup policies** (p2) [feature]
+- [ ] **Add validated artifact retention and cleanup policies** (p2) [feature] (added 2026-11-19)
   Keep current benchmark WAVs/jobs for quality review. Delete separated audio
   only after validating durable features/provenance and confirming retention
   needs; distinguish raw inference cache from reusable feature artifacts.
-- [ ] **Review licenses before distribution or service use** (p2) [docs]
+- [ ] **Review licenses before distribution or service use** (p2) [docs] (added 2026-10-22)
   The SAM License was inspected for the local prototype; Perception Models and
   ImageBind have noncommercial terms. Resolve dependency use, output reuse,
   binary/model redistribution, and service permissions before packaging.
 
-- [x] **Clean prompt scratch directories whose suffix contains `_`** (p2) [bug]
+- [x] **Clean prompt scratch directories whose suffix contains `_`** (p2) [bug] (done 2026-11-26 00:55)
   `workers/sam_audio/worker.py:293` matches `-[a-z0-9]{8}`, but `tempfile.mkdtemp`
   suffixes also use `_`, so about 20% of abandoned prompt checkpoints survive
   resume. Use `[a-z0-9_]{8}` like the chunk regex at line 280 and add an
   underscore case to `tests/test_sam_chunks.py` (around line 352).
-- [x] **Pin the auxiliary T5 revision for excerpt runs** (p2) [bug]
+- [x] **Pin the auxiliary T5 revision for excerpt runs** (p2) [bug] (done 2026-11-26 00:55)
   `worker.py run()` defaults `text_revision` to None and `just sam-run` passes
   none, so excerpt runs resolve the current T5 head. Song plans already pin
   `sam_chunks.TEXT_REVISION`. Store the revision in excerpt jobs or default it,
   and expose it in the recipe so excerpt results stay comparable.
-- [x] **Fail releases when integration tests are skipped** (p2) [test]
+- [x] **Fail releases when integration tests are skipped** (p2) [test] (done 2026-11-26 02:31)
   Native, FFmpeg, and projectM tests use `skipUnless`, so `just release` can
   publish on a host without ffmpeg or a player build. Add an opt-in flag (for
   example `HARMONIC_REQUIRE_INTEGRATION=1`, set by `release`) that turns those
   skips into failures, or at least report the skip count.
-- [x] **Cover the remaining `harmonic-sam` subcommands and benchmark edges** (p2) [test]
+- [x] **Cover the remaining `harmonic-sam` subcommands and benchmark edges** (p2) [test] (done 2026-11-26 02:31)
   No argparse-level tests for `prepare-vocal-benchmark`, `benchmark-vocals`,
   `stitch`, `validate-song`, `inspect-song`, or `--target` parsing
   (`sam_cli.py`). `tests/test_sam_benchmark.py` lacks unequal stems, excerpts
   past the stem end, rank-deficient gain fits, silent references, and argument
   checks (`sam_benchmark.py:21-90`).
 
-- [x] **Make the MUSDB multi-target benchmark a project command** (p2) [feature]
+- [x] **Make the MUSDB multi-target benchmark a project command** (p2) [feature] (done 2026-11-26 16:30)
   `data/aws-gpu/musdb-run/{prepare,score,context}.py` are local evidence
   scripts. Move stem extraction, case generation, lag-aligned multi-stem
   scoring, and the common-core context comparison into `harmonic_analysis`
@@ -530,7 +530,7 @@ Local evidence is ignored by Git. See the
 
 ## Local experience and integration (P2)
 
-- [x] **Version 0.22.8 was bumped in only two of four files** (p1) [bug]
+- [x] **Version 0.22.8 was bumped in only two of four files** (p1) [bug] (done 2026-12-02 21:24)
   Commit 07c47b0 (already pushed with tag v0.22.8) set `pyproject.toml` and `uv.lock`
   to 0.22.8 but left `CMakeLists.txt` and `src/harmonic_analysis/__init__.py` at 0.22.7,
   so `just check-version` fails and the next `just release` stops at its first step;
@@ -539,7 +539,7 @@ Local evidence is ignored by Git. See the
   source), and do not move the published v0.22.8 tag.
   **Done (v0.22.9):** the two files were set back to 0.22.8 so `check_versions` passes,
   then `just bump patch` moved all four to 0.22.9; v0.22.8 is untouched.
-- [x] **Native build and tests fail on charon after the 26.04 upgrade** (p2) [bug]
+- [x] **Native build and tests fail on charon after the 26.04 upgrade** (p2) [bug] (done 2026-12-02 21:24)
   Found 2026-11-27 while routing `just test` through test-progress (0.22.8). `just build` stops in
   SDL3's Wayland backend: `libdecor.h: No such file or directory` (the libdecor dev package is
   missing). The binaries already in `build/` link against `libavformat.so.61`, which the release
@@ -555,7 +555,7 @@ Local evidence is ignored by Git. See the
   Full suite with integration required: minerva 94 passed, 18 optional skips (no
   projectM); charon 102 passed, 9 optional skips.
 
-- [x] **Release status and push recipes fail under uutils coreutils** (p1) [bug]
+- [x] **Release status and push recipes fail under uutils coreutils** (p1) [bug] (done 2026-12-02 21:28)
   Found while releasing 0.22.9: `just release-status` exits 1 with "comm: file 1 is not
   in sorted order" because Ubuntu 26.04's uutils `comm` rejects en_US-sorted input;
   `push-releases` uses the same comparison. **Done (v0.22.10):** both recipes set
@@ -579,24 +579,27 @@ Local evidence is ignored by Git. See the
   (lrclib.net/docs), write the same `harmonic.lyrics.v1` file with the
   provider in `source`, and keep it opt-in (network). Check that its terms
   allow local caching before using it.
-- [ ] **Support Unicode text rendering** (p2) [feature]
+- [~] **Support Unicode text rendering** (p2) [feature] (added 2026-10-22)
   Replace the ASCII bitmap font before translated lyrics/non-ASCII metadata.
-- [ ] **Evaluate one mood/genre tagger** (p2) [feature]
+  **Plan (owner, 2026-12-29):** FreeType + fontconfig (system libraries; a
+  font per character, nothing bundled), for lyrics and titles only; the HUD
+  keeps the pixel font. No shaping yet.
+- [ ] **Evaluate one mood/genre tagger** (p2) [feature] (added 2026-10-22)
   Recheck provider availability/terms, retain scored labels and provenance, and
   keep inferred context distinct from measured activity and user overrides.
-- [ ] **Add a small scene controller and palette mappings** (p2) [feature]
+- [ ] **Add a small scene controller and palette mappings** (p2) [feature] (added 2026-10-22)
   Start with restrained transitions using existing mix/source features.
-- [ ] **Connect catalog selection to playback** (p2) [feature]
+- [ ] **Connect catalog selection to playback** (p2) [feature] (added 2026-10-22)
   Select a registered bundle/location and add playlist navigation while retaining
   checksum validation. SAM catalog support depends on complete provenance keys.
-- [ ] **Make todo-fzf clipboard shortcuts portable** (p2) [bug]
+- [ ] **Make todo-fzf clipboard shortcuts portable** (p2) [bug] (added 2026-10-22)
   Verify Ctrl-Y/Alt-Y with `~/.shell/scripts/clip/pushclip.sh` here and provide a
   supported fallback elsewhere. Interactive prompt pasting awaits owner use;
   do not submit copied text to another pane.
-- [x] **Serve the web interface on the LAN** (p2) [feature]
+- [x] **Serve the web interface on the LAN** (p2) [feature] (done 2026-12-03 22:53)
   `just web` binds 0.0.0.0 and prints the LAN URL; `host=127.0.0.1` keeps it
   local. `harmonic web serve` itself still defaults to 127.0.0.1.
-- [ ] **Optional access token for LAN web serving** (p3) [feature]
+- [ ] **Optional access token for LAN web serving** (p3) [feature] (added 2026-12-03)
   `harmonic web serve` has no authentication, so on the LAN anyone on the
   network can read the explorer data and the indexed recordings. Add an
   optional `--token` (query parameter once, then a cookie) in
@@ -604,40 +607,40 @@ Local evidence is ignored by Git. See the
 
 ## Later milestones (P3)
 
-- [ ] **Build spatial, radial, and vocal/lyric scenes** (p3) [feature]
+- [ ] **Build spatial, radial, and vocal/lyric scenes** (p3) [feature] (added 2026-10-22)
   Use validated source features and measure transitions on the target GPU.
-- [ ] **Add resumable library processing and resource accounting** (p3) [perf]
+- [ ] **Add resumable library processing and resource accounting** (p3) [perf] (added 2026-11-19)
   Establish single-recording quality first, then concurrency/memory limits,
   runtime/storage/cost reporting, cancellation, and queue recovery.
-- [ ] **Build the authenticated metadata/artifact service** (p3) [feature]
+- [ ] **Build the authenticated metadata/artifact service** (p3) [feature] (added 2026-10-22)
   Resolve recording matching and redistribution permissions first; do not
   distribute original recordings. Other-platform packaging is still unverified.
-- [ ] **Compare alternate checkpoints or separators when useful** (p3) [test]
+- [ ] **Compare alternate checkpoints or separators when useful** (p3) [test] (added 2026-11-19)
   Smaller SAM checkpoints, Demucs, or paid services can provide controlled
   references if access, licensing, capacity, and the quality question warrant it.
 
-- [x] **Return clean errors for malformed stitch completion records** (p3) [bug]
+- [x] **Return clean errors for malformed stitch completion records** (p3) [bug] (done 2026-11-26 02:31)
   `sam_chunks.py:357-358` indexes `run["plan_sha256"]` directly; a missing key
   or a non-object JSON raises KeyError/TypeError past the CLI's OSError and
   ValueError handler (`sam_cli.py:278`). Wrap the read in ValueError.
-- [x] **Re-check WAV digests when scoring the benchmark** (p3) [bug]
+- [x] **Re-check WAV digests when scoring the benchmark** (p3) [bug] (done 2026-11-26 02:31)
   `sam_benchmark.py:92-93` reads the target/residual again after validation
   without comparing them to the report sha256 (stitching does), and a
   `struct.error` from `read_wave` reaches the user as a traceback.
-- [x] **Record stem provenance in benchmark jobs and scores** (p3) [feature]
+- [x] **Record stem provenance in benchmark jobs and scores** (p3) [feature] (done 2026-11-26 11:59)
   `sam_benchmark.py:43-44` stores a placeholder source path and only the PCM
   hash. Store each stem's path, sha256, and PCM sha256 so archived scores trace
   back to their source assets.
   **Done (v0.21.0):** cases record `source.stems` (path, sha256, PCM sha256);
   mixed scoring refuses unrecorded stems and reports `reference_stems`.
-- [x] **Add just recipes for the vocal benchmark** (p3) [docs]
+- [x] **Add just recipes for the vocal benchmark** (p3) [docs] (done 2026-11-26 02:31)
   Only `sam-vocal-control` exists. `workers/sam_audio/README.md:524-527` calls
   `harmonic-sam prepare-vocal-benchmark` and `benchmark-vocals --case mix`
   directly. Add recipes for preparing and scoring each case and update the README.
-- [x] **Honor `HARMONIC_PLAYER` in the chunk tests** (p3) [test]
+- [x] **Honor `HARMONIC_PLAYER` in the chunk tests** (p3) [test] (done 2026-11-26 02:31)
   `tests/test_sam_chunks.py:28` hard-codes `build/harmonic-player`, while the
   other test files accept the override.
-- [x] **Make the presence-threshold evaluation a project command** (p3) [feature]
+- [x] **Make the presence-threshold evaluation a project command** (p3) [feature] (done 2026-12-02 21:50)
   `data/aws-gpu/musdb-wide-run/analyze.py` (presence AUC, threshold sweep,
   prompt-by-register, and context summaries over a scored MUSDB run) is a
   local evidence script. Move it into `sam_musdb` with tests and a recipe, as
@@ -645,7 +648,7 @@ Local evidence is ignored by Git. See the
   **Done (v0.23.0):** `sam_musdb.analyze` with `analyze-musdb` and
   `just sam-musdb-analyze`. On the wide run it reproduces `analysis.json` exactly
   (archive sha256 unchanged); presence records are validated against provenance and checksums.
-- [x] **Shorten the MUSDB scoring tests** (p3) [test]
+- [x] **Shorten the MUSDB scoring tests** (p3) [test] (done 2026-12-03 21:41)
   `tests/test_sam_musdb.py` takes about 75-90 s of the 134 s suite: scoring a
   fixed 20 s case costs about 3.5 s (window lstsq and 2M-point FFTs). Allow a
   shorter core for synthetic tests (a module-level length the tests override)
@@ -654,29 +657,29 @@ Local evidence is ignored by Git. See the
   scored every job before refusing an existing output. It now refuses first
   (as do `stitch_song` and `prepare_cases`), and ScoreTests takes about 20 s.
   A shorter synthetic core was not needed.
-- [ ] **Halve the cross-correlation FFT in MUSDB scoring** (p3) [perf]
+- [ ] **Halve the cross-correlation FFT in MUSDB scoring** (p3) [perf] (added 2026-12-03)
   `sam_musdb.best_lag` pads to the next power of two above `2 * len`
   (2^21 points for 20 s), but lags are limited to `MAX_LAG`, so
   `len + MAX_LAG` (2^20) gives the same correlation. About 1 s of a 2.9 s
   job score. Scores change only at rounding level; re-check the archived
   wide-run scores still reproduce before switching.
-- [x] **Install the web packages in CI** (p2) [bug]
+- [x] **Install the web packages in CI** (p2) [bug] (done 2026-12-03 21:41)
   v0.28.0 made `tests/test_web_frontend.py` a required integration, and CI
   sets `HARMONIC_REQUIRE_INTEGRATION=1` without `npm ci`, so its next run
   would fail. **Done (v0.28.2):** CI sets up Node 24 and runs `npm ci` in
   `web/`; README notes that release and CI require the web packages.
-- [x] **Add CI for the Python tests and native build** (p3) [chore]
+- [x] **Add CI for the Python tests and native build** (p3) [chore] (done 2026-11-26 12:30)
   No `.github/` workflows exist; only a local `just release` runs the suite.
   A minimal workflow with ffmpeg installed and projectM optional would catch
   regressions between releases.
   **Done (v0.21.1):** `.github/workflows/ci.yml` builds SDL3 and the player on
   `ubuntu-24.04` and runs `just test` with `HARMONIC_REQUIRE_INTEGRATION=1`
   (offscreen video, dummy audio). Verified on a temporary branch before release.
-- [ ] **Backfill GitHub releases for existing tags** (p3) [chore]
+- [ ] **Backfill GitHub releases for existing tags** (p3) [chore] (added 2026-11-26)
   Tags v0.2.0 through v0.14.2 have no GitHub releases. `just publish-release
   X.Y.Z` creates one from CHANGELOG.md. This is outward-facing, so it waits for
   owner approval.
-- [x] **Update stale schema references in README** (p3) [docs]
+- [x] **Update stale schema references in README** (p3) [docs] (done 2026-11-26 11:56)
   The heading at `README.md:560` still reads "schema versions 1 and 2" though
   the section documents schema 3, and `README.md:655` says validated SAM
   outputs adapt into schema-2 bundles; the adapter writes schema 3 since
@@ -688,14 +691,14 @@ Local evidence is ignored by Git. See the
 ### Verified foundation (completed 2026-11-26)
 
 
-- [x] **Resume SAM song chunks at prompt boundaries** (p2) [feature]
+- [x] **Resume SAM song chunks at prompt boundaries** (p2) [feature] (done 2026-11-20 17:36)
   Each completed target/residual pair is checkpointed atomically under its
   unfinished chunk. Restart verifies job/run identity, prompt, WAV checksums,
   lengths, levels, and reconstruction statistics, then reruns only unfinished
   prompts. Synthetic interruption/OOM and checkpoint-corruption cases pass.
   Real GPU OOM recovery passed on 2026-12-04 (see the open item above).
 
-- [x] **Reduce full-song stitching scratch memory without changing audio** (p2) [perf]
+- [x] **Reduce full-song stitching scratch memory without changing audio** (p2) [perf] (done 2026-11-20 17:15)
   Chunk-sized float64 overlap-add, direct mono plan loading, blockwise statistics,
   and direct WAV writes lower peak RSS from 1,087.5 to 280.4 MiB in one local
   full-song restitch including validation. All six WAV hashes match the original
@@ -704,7 +707,7 @@ Local evidence is ignored by Git. See the
   Measured evidence is in `data/stitch-memory-20261120/`; full-song float32 arrays
   remain and the broader memory task stays open above.
 
-- [x] **Recover and validate Minerva's SAM benchmark artifacts** (p2) [chore]
+- [x] **Recover and validate Minerva's SAM benchmark artifacts** (p2) [chore] (done 2026-11-20 16:41)
   Copied 422 files (1,001,872,094 bytes) from Charon without overwriting files;
   every SHA-256 matched. Revalidated 37 raw chunk results, the three full-song
   target/residual pairs, the original excerpt, four context jobs, and native
@@ -715,107 +718,107 @@ Local evidence is ignored by Git. See the
   were copied back to Charon and independently checked by SHA-256.
   Full-song listening approval and context inference remain open above.
 
-- [x] **Install and verify Minerva's projectM playback setup** (p2) [chore]
+- [x] **Install and verify Minerva's projectM playback setup** (p2) [chore] (done 2026-11-20 15:58)
   Local projectM 4.2.0 revision `9e26f5b5bf89b015f197a16a61bcb21f4946d985`
   enables the preset player/checker. All 63 tests pass (9 optional global-tool
   skips); a 180-frame 1080p diagnostic preset passed on the GTX 960, with
   1.64 ms mean and 2.33 ms p95 completed-render time after 30 warmup frames.
   This single-preset offscreen check does not establish general preset performance
   or physical-output latency. Evidence: `data/minerva-projectm-check-20261120/`.
-- [x] **Install Minerva's isolated SAM dependencies** (p2) [chore]
+- [x] **Install Minerva's isolated SAM dependencies** (p2) [chore] (done 2026-11-20 15:58)
   `just sam-sync` installs the locked Python 3.11/CUDA 12.8 environment.
   SAM Audio/processor, TorchCodec, and xformers imports pass.
   GPU inference remains blocked: the GTX 960's `sm_52` is excluded from the
   wheel's compiled architectures; a tiny CUDA operation fails with no kernel
   image. Hugging Face authentication is absent. No model weights were downloaded.
 
-- [x] **Validate song plans without allocating a full PCM track in the worker** (p2) [perf]
+- [x] **Validate song plans without allocating a full PCM track in the worker** (p2) [perf] (done 2026-11-19 20:34)
   Keep an overlap tail and hash each new sample exactly once. Tests cover the
   bounded validator, conflicting overlap bytes, and the full PCM hash.
 
-- [x] **Bind SAM resume to imported code and runtime identity** (p2) [bug]
+- [x] **Bind SAM resume to imported code and runtime identity** (p2) [bug] (done 2026-11-19 20:28)
   Reject changed local worker modules, runtime fingerprints, and mismatched chunk
   binding hashes before reuse. Both readers retain support for legacy reports.
 
-- [x] **Report full-song run stages and end-to-end timing** (p2) [perf]
+- [x] **Report full-song run stages and end-to-end timing** (p2) [perf] (done 2026-11-19 20:23)
   The CLI reports elapsed time through publication and lock release, and the
   completion report keeps per-invocation stage timings. Cached runs explicitly
   record zero model-setup and inference-stage time. The guide explains the
   historical timer, uncentered correlation, and bounded seam lag search.
 
-- [x] **Clean up abandoned files inside a bound full-song output** (p2) [bug]
+- [x] **Clean up abandoned files inside a bound full-song output** (p2) [bug] (done 2026-11-19 20:18)
   Restart removes incomplete worker scratch under the lock after provenance
   checks. Tests verify chunk reuse and preserve unrecognized files and symlinks.
 
-- [x] **Prevent concurrent writers to a full-song SAM output** (p2) [bug]
+- [x] **Prevent concurrent writers to a full-song SAM output** (p2) [bug] (done 2026-11-19 20:11)
   Competing workers fail before preflight, including when they use a symlink to
   the same output. A process-kill check verifies the next worker can acquire
   the lock and publish results. A subsequent invocation reuses those chunks.
 
-- [x] **Recognize song plans by payload kind in the feature adapter** (p2) [bug]
+- [x] **Recognize song plans by payload kind in the feature adapter** (p2) [bug] (done 2026-11-19 20:07)
   `sam-features` accepts a valid renamed plan and produces the same feature
   data as the conventional filename.
 
-- [x] **Build the analyzer and native original-mix player** (p2) [feature]
+- [x] **Build the analyzer and native original-mix player** (p2) [feature] (done 2026-11-19 19:05)
   JSON/Arrow features preserve a 48 kHz sample timeline, source/artifact/PCM
   checksums, RMS/peak/onsets, 64 frequency bands, and embedded tags.
-- [x] **Verify transport and visible playback controls** (p1) [test]
+- [x] **Verify transport and visible playback controls** (p1) [test] (done 2026-11-19 19:05)
   Owner confirmed physical Billie Jean playback and desktop controls/EOF.
   Automated dummy-audio seeking, pause/resume, offsets, and EOF also pass.
-- [x] **Integrate projectM and graph compositing** (p2) [feature]
+- [x] **Integrate projectM and graph compositing** (p2) [feature] (done 2026-11-19 19:05)
   Verify preset views, cached pause frames, seek/reset behavior, resize, EOF,
   offscreen previews, and base-player operation without optional projectM.
-- [x] **Implement the local recording catalog and verified mix reuse** (p2) [feature]
+- [x] **Implement the local recording catalog and verified mix reuse** (p2) [feature] (done 2026-11-19 19:05)
   Exact-file identity, relocated sources, corrupt-cache rejection, configuration
   checks, and interrupted registration recovery are covered.
-- [x] **Establish task, progress, and release tooling** (p2) [chore]
+- [x] **Establish task, progress, and release tooling** (p2) [chore] (done 2026-11-19 19:05)
   just commands, colored progress/logs/exit codes, synchronized SemVer, dated
   changelog, annotated tags, atomic pushes, and published-commit builds.
-- [x] **Provide global checklist viewing and fzf completion** (p2) [feature]
+- [x] **Provide global checklist viewing and fzf completion** (p2) [feature] (done 2026-11-19 19:05)
   Safe installation, priorities/categories, incomplete filtering, --all,
   previews/reload, and stale-safe Ctrl-D completion were verified. Optional
   external viewer integrations are separate from application tests.
-- [x] **Isolate and pin the SAM GPU runtime** (p1) [feature]
+- [x] **Isolate and pin the SAM GPU runtime** (p1) [feature] (done 2026-11-19 19:05)
   Python 3.11/CUDA 12.8 worker with pinned model/source/lock and auxiliary text
   revision; no model weights installed locally. Minerva's isolated environment
   is installed, with its GPU limitations recorded above.
-- [x] **Verify authentication and real GPU inference** (p1) [test]
+- [x] **Verify authentication and real GPU inference** (p1) [test] (done 2026-11-19 19:05)
   AWS Blackwell g7e.4xlarge passed CUDA/import/auth checks and actual inference.
   L40S capacity was unavailable; no L40S or longer-context profile is claimed.
-- [x] **Benchmark and validate the original excerpt** (p1) [test]
+- [x] **Benchmark and validate the original excerpt** (p1) [test] (done 2026-11-19 19:05)
   Three prompts, 5.319 seconds total separation; exact 480,000-sample mono WAVs,
   hash/provenance/padding checks, and owner-approved clear targets/clean residuals.
-- [x] **Preserve source-feature sample positions and mono levels** (p2) [test]
+- [x] **Preserve source-feature sample positions and mono levels** (p2) [test] (done 2026-11-19 19:05)
   All six real excerpt streams passed 3,000 RMS/peak window checks (maximum RMS
   error below 1.5e-8, exact peaks). Anti-phase cancellation and float peaks are
   explicit; no automatic gain or model-latency correction is applied.
-- [x] **Version and display multi-source feature bundles** (p2) [feature]
+- [x] **Version and display multi-source feature bundles** (p2) [feature] (done 2026-11-19 19:05)
   Schema 2 adds retained reports and target/residual Arrow streams. Python/native
   validation and R-toggle cards support partial/full coverage; schema 1 stays
   readable. Original stereo mix remains playback/projectM audio.
-- [x] **Implement and exercise full-song chunks, stitching, and resume** (p2) [feature]
+- [x] **Implement and exercise full-song chunks, stitching, and resume** (p2) [feature] (done 2026-11-19 19:05)
   37 chunks/111 calls, 165.206 seconds separation, 19.074 GiB peak reserved GPU
   memory, 29.878 GiB peak host RSS. All 37 chunks reused on restart; full-length
   WAVs/features/native compositor validated. Listening quality is pending above.
-- [x] **Trace the weak vocal interval to the raw chunk estimate** (p1) [test]
+- [x] **Trace the weak vocal interval to the raw chunk estimate** (p1) [test] (done 2026-11-19 19:11)
   Compared all 37 raw chunks. The 80–90 second target RMS is 2.1% of mix RMS,
   versus 32.9% for the next lowest chunk. Recomputed both fades exactly and
   confirmed that the stitched 82–88 second center copies the raw estimate.
   Saved aligned 72–98 second clips at original levels for listening review.
-- [x] **Retrieve results and remove temporary AWS resources** (p1) [chore]
+- [x] **Retrieve results and remove temporary AWS resources** (p1) [chore] (done 2026-11-19 19:05)
   Both runs retrieved/validated; full-song transfer checked all 275 output files.
   Instances/disks, buckets, token parameters, roles/profiles, templates, and
   security groups removed; final queries found no active test hosts/tagged disks.
-- [x] **Verify the v0.12.0 automated release suite** (p2) [test]
+- [x] **Verify the v0.12.0 automated release suite** (p2) [test] (done 2026-11-19 19:05)
   59 tests ran successfully with 9 optional external-tool integrations skipped.
   Real GPU evidence and owner listening approval are recorded separately above.
-- [x] **Reassess documentation and the running backlog** (p2) [docs]
+- [x] **Reassess documentation and the running backlog** (p2) [docs] (done 2026-11-19 19:05)
   Review implementation/evidence after v0.12.0, remove stale future-work/access
   claims, prioritize vocal consistency, and record reliability/scale follow-ups.
 
 ### Web interface and documentation (completed 2026-12-03)
 
-- [x] **Build the Harmonic web interface** (p2) [feature]
+- [x] **Build the Harmonic web interface** (p2) [feature] (done 2026-12-03 21:05)
   A local web app for exploring analysis and separation results, beside the
   native player.
   - **Front end:** React + Vite in `web/` (plain JSX). Hash routes for
@@ -831,7 +834,7 @@ Local evidence is ignored by Git. See the
   **Done (v0.28.0):** `web/`, `harmonic-web build|serve`, and `just web`,
   `web-build`, `web-install` and `web-test`. `just test` runs vitest and a
   production build through `tests/test_web_frontend.py` (required at release).
-- [x] **Port the presence explorer** (p2) [feature]
+- [x] **Port the presence explorer** (p2) [feature] (done 2026-12-03 21:05)
   From the 2026-12-03 artifact (scratchpad prototype).
   - **Overview:** computed warnings, hints and suggestions; prompt x context
     ranking (composite of stem gain, leakage, presence balanced accuracy and
@@ -852,7 +855,7 @@ Local evidence is ignored by Git. See the
   16-bit cache) instead of the prototype's AAC stacks. Checked in Chromium:
   every view renders, the four sample audio types load, and byte ranges and
   path traversal behave.
-- [x] **Write the project wiki** (p2) [docs]
+- [x] **Write the project wiki** (p2) [docs] (done 2026-12-03 21:05)
   Markdown in `docs/wiki/`, rendered in the web app and readable on GitHub:
   - glossary;
   - project basics (pipeline, bundles, player, SAM worker);
