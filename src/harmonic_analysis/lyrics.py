@@ -6,17 +6,25 @@ bundle made from that recording (mix or SAM) finds the same lyrics. It keeps wha
 observation and a user adjustment stay distinguishable. Times are samples on the 48 kHz timebase
 the bundles use. The native player reads the same file (native/src/lyrics.cpp) and writes only
 `correction`.
+
+`fetch` is the one command that uses the network: it asks LRCLIB (lrclib.net) for a recording's
+synced lyrics by artist, title, album and duration, only when run. LRCLIB states no license for
+its lyrics, so fetched lyrics are for personal use.
 """
 
 from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import sys
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
 from . import __version__
 
@@ -29,6 +37,11 @@ _TIME = re.compile(r"\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]")
 _TAG = re.compile(r"^\[([A-Za-z#]+):(.*)\]$")
 _WORD = re.compile(r"<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>")
 _HASH = re.compile(r"[0-9a-f]{64}")
+
+LRCLIB_URL = "https://lrclib.net"
+LRCLIB_TIMEOUT_SECONDS = 15
+# LRCLIB matches a duration within this many seconds of its own record.
+LRCLIB_DURATION_TOLERANCE = 2
 
 
 def lyrics_dir() -> Path:
@@ -107,9 +120,17 @@ def build(lrc: Path, source_sha256: str, sample_count: int) -> dict:
         text = lrc.read_bytes().decode("utf-8-sig")
     except UnicodeDecodeError:
         raise ValueError(f"{lrc} is not UTF-8; convert it first (iconv -f WINDOWS-1252 -t UTF-8)") from None
+    return build_text(text, str(lrc), {"format": "lrc", "path": str(lrc.resolve()), "sha256": sha256_file(lrc)},
+                      source_sha256, sample_count)
+
+
+def build_text(text: str, label: str, source: dict, source_sha256: str, sample_count: int,
+               tags: dict | None = None) -> dict:
+    """A lyrics document from LRC text. `source` says where it came from; `tags` fill in tags it lacks."""
     parsed = parse_lrc(text)
+    parsed["tags"] = {**(tags or {}), **parsed["tags"]}
     if not any(body for _, body in parsed["entries"]):
-        raise ValueError(f"{lrc} has no timed lines (lyrics without timing are not supported yet)")
+        raise ValueError(f"{label} has no timed lines (lyrics without timing are not supported yet)")
     warnings = []
     # [offset:+N] makes the lyrics appear N ms sooner (the LRC convention).
     shifted = [(time - parsed["offset_ms"], body) for time, body in parsed["entries"]]
@@ -119,7 +140,7 @@ def build(lrc: Path, source_sha256: str, sample_count: int) -> dict:
     duration = sample_count / SAMPLE_RATE
     late = [time for time, _ in shifted if time * (SAMPLE_RATE // 1000) >= sample_count]
     if late:
-        raise ValueError(f"{lrc} has a line at {late[0] / 1000:.2f} s, past the end of the recording "
+        raise ValueError(f"{label} has a line at {late[0] / 1000:.2f} s, past the end of the recording "
                          f"({duration:.2f} s): is it for another recording or edit?")
     length = _length_seconds(parsed["tags"].get("length", ""))
     if length is not None and abs(length - duration) > LENGTH_TOLERANCE_SECONDS:
@@ -136,8 +157,7 @@ def build(lrc: Path, source_sha256: str, sample_count: int) -> dict:
     return {
         "kind": KIND,
         "recording": {"source_sha256": source_sha256, "sample_count": sample_count, "sample_rate": SAMPLE_RATE},
-        "source": {"format": "lrc", "path": str(lrc.resolve()), "sha256": sha256_file(lrc),
-                   "tags": parsed["tags"], "offset_ms": parsed["offset_ms"],
+        "source": {**source, "tags": parsed["tags"], "offset_ms": parsed["offset_ms"],
                    "word_timing": parsed["word_timing"], "untimed_lines": parsed["untimed_lines"],
                    "imported": _now(), "harmonic_version": __version__},
         "lines": lines,
@@ -199,16 +219,20 @@ def import_lrc(lrc: Path, source_sha256: str, sample_count: int, *, replace: boo
                directory: Path | None = None) -> dict:
     """Write the lyrics file for a recording. An existing one is kept unless replace is set; replacing
     drops its correction, which belonged to the old timing."""
+    return _store(lambda: build(lrc, source_sha256, sample_count), source_sha256, replace, directory, "import")
+
+
+def _store(make, source_sha256: str, replace: bool, directory: Path | None, verb: str) -> dict:
     path = lyrics_path(source_sha256, directory)
     previous, existed = None, path.exists()
     if existed:
         if not replace:
-            raise ValueError(f"{path} exists; pass --replace to import over it")
+            raise ValueError(f"{path} exists; pass --replace to {verb} over it")
         try:
             previous = load(path)["correction"]["offset_ms"]
         except ValueError:
             previous = None
-    document = build(lrc, source_sha256, sample_count)
+    document = make()
     write(document, path)
     return {"status": "replaced" if existed else "imported", "path": str(path),
             "lines": len(document["lines"]), "warnings": document["warnings"], "dropped_offset_ms": previous}
@@ -259,6 +283,97 @@ def recording(path: Path, *, need_samples: bool) -> tuple[str, int | None]:
     return source, len(decode_audio(path)) if need_samples else None
 
 
+def recording_names(path: Path) -> dict:
+    """Artist, title and album of a bundle or audio file: from its tags, else an "Artist - Title" file name."""
+    manifest = path / "manifest.json" if path.is_dir() else path
+    if manifest.suffix == ".json":
+        try:
+            source = json.loads(manifest.read_text())["source"]
+        except (OSError, ValueError, KeyError, TypeError):
+            raise ValueError(f"{path} is not an analysis bundle or its manifest.json") from None
+        tags, name = source.get("tags") or {}, Path(source.get("path") or "").stem
+    else:
+        from .analysis import run_tool
+        probed = json.loads(run_tool(["ffprobe", "-v", "error", "-show_format", "-of", "json", str(path)]))
+        tags, name = probed.get("format", {}).get("tags", {}), path.stem
+    tags = {str(key).lower(): str(value).strip() for key, value in tags.items()}
+    names = {"artist": tags.get("artist") or tags.get("album_artist") or "", "title": tags.get("title") or "",
+             "album": tags.get("album") or ""}
+    if (not names["artist"] or not names["title"]) and " - " in name:
+        artist, title = name.split(" - ", 1)
+        names["artist"] = names["artist"] or artist.strip()
+        names["title"] = names["title"] or title.strip()
+    return names
+
+
+def lrclib_request(names: dict, sample_count: int, base: str | None = None) -> str:
+    """The LRCLIB lookup URL: artist, title, album (when known) and the duration in whole seconds."""
+    query = {"artist_name": names["artist"], "track_name": names["title"]}
+    if names.get("album"):
+        query["album_name"] = names["album"]
+    query["duration"] = round(sample_count / SAMPLE_RATE)
+    root = (base or os.environ.get("HARMONIC_LRCLIB_URL") or LRCLIB_URL).rstrip("/")
+    return f"{root}/api/get?{urlencode(query)}"
+
+
+def lrclib_get(url: str) -> dict:
+    """LRCLIB's record for the request, or ValueError saying why there is none."""
+    # A generic client name: no homepage or address that would identify the owner.
+    request = Request(url, headers={"User-Agent": f"harmonic/{__version__}", "Accept": "application/json"})
+    try:
+        with urlopen(request, timeout=LRCLIB_TIMEOUT_SECONDS) as response:
+            body = response.read()
+    except HTTPError as error:
+        if error.code == 404:
+            raise ValueError("LRCLIB has no lyrics for this artist, title and length "
+                             f"(within {LRCLIB_DURATION_TOLERANCE} s); check the names or pass --album") from None
+        wait = error.headers.get("Retry-After") if error.headers else None
+        raise ValueError(f"LRCLIB answered {error.code} {error.reason}"
+                         + (f"; retry after {wait} s" if wait else "")) from None
+    except (URLError, TimeoutError, OSError) as error:
+        raise ValueError(f"Cannot reach LRCLIB: {getattr(error, 'reason', error)}") from None
+    try:
+        record = json.loads(body)
+    except ValueError:
+        raise ValueError("LRCLIB sent something other than JSON") from None
+    if not isinstance(record, dict):
+        raise ValueError("LRCLIB sent an unexpected answer")
+    return record
+
+
+def fetch_lrclib(recording_path: Path, *, artist: str = "", title: str = "", album: str = "",
+                 replace: bool = False, dry_run: bool = False, directory: Path | None = None) -> dict:
+    """Fetch a recording's synced lyrics from LRCLIB into its lyrics file (only the request when dry_run)."""
+    source_sha256, sample_count = recording(recording_path, need_samples=True)
+    names = recording_names(recording_path)
+    names.update({key: value for key, value in (("artist", artist), ("title", title), ("album", album)) if value})
+    if not names["artist"] or not names["title"]:
+        raise ValueError(f"No artist and title for {recording_path} in its tags or file name; "
+                         "pass --artist and --title")
+    url = lrclib_request(names, sample_count)
+    if dry_run:
+        return {"status": "dry-run", "url": url, **names}
+    path = lyrics_path(source_sha256, directory)
+    if path.exists() and not replace:  # refuse before asking the network
+        raise ValueError(f"{path} exists; pass --replace to fetch over it")
+    record = lrclib_get(url)
+    if record.get("instrumental"):
+        raise ValueError(f"LRCLIB lists {names['artist']} - {names['title']} as instrumental (no lyrics)")
+    synced = record.get("syncedLyrics")
+    if not isinstance(synced, str) or not synced.strip():
+        raise ValueError("LRCLIB has only untimed lyrics for this recording (timed lines are needed)")
+    tags = {key: str(record[field]) for key, field in (("ar", "artistName"), ("ti", "trackName"),
+                                                         ("al", "albumName")) if record.get(field)}
+    if isinstance(record.get("duration"), (int, float)):
+        tags["length"] = f"{int(record['duration'] // 60)}:{record['duration'] % 60:05.2f}"
+    source = {"format": "lrc", "provider": "lrclib", "url": url, "id": record.get("id"),
+              "path": f"lrclib:{record.get('id')}", "sha256": hashlib.sha256(synced.encode("utf-8")).hexdigest()}
+    result = _store(lambda: build_text(synced, "LRCLIB's lyrics", source, source_sha256, sample_count, tags),
+                    source_sha256, replace, directory, "fetch")
+    return {**result, "url": url, "id": record.get("id"), "artist": record.get("artistName"),
+            "title": record.get("trackName"), "album": record.get("albumName")}
+
+
 def _time(sample: int) -> str:
     seconds = sample / SAMPLE_RATE
     return f"{int(seconds // 60)}:{seconds % 60:05.2f}"
@@ -267,6 +382,21 @@ def _time(sample: int) -> str:
 # harmonic lyrics (its options are in cli_spec.py).
 def run(arguments: argparse.Namespace) -> int:
     try:
+        if arguments.command == "fetch":
+            result = fetch_lrclib(arguments.recording, artist=arguments.artist or "", title=arguments.title or "",
+                                  album=arguments.album or "", replace=arguments.replace, dry_run=arguments.dry_run)
+            if arguments.json:
+                print(json.dumps(result, indent=2, ensure_ascii=False))
+            elif result["status"] == "dry-run":
+                print(f"🔵 Would ask LRCLIB: {result['url']}")
+            else:
+                print(f"🟢 {result['status'].capitalize()} {result['lines']} lines from LRCLIB "
+                      f"({result['artist']} - {result['title']}) · {result['path']}")
+                if result["dropped_offset_ms"]:
+                    print(f"🟡 Dropped the previous correction of {result['dropped_offset_ms']:+g} ms")
+                for warning in result["warnings"]:
+                    print(f"🟡 {warning}")
+            return 0
         if arguments.command == "import":
             source, samples = recording(arguments.recording, need_samples=True)
             result = import_lrc(arguments.lrc, source, samples, replace=arguments.replace)

@@ -439,11 +439,17 @@ Local evidence is ignored by Git. See the
   **Done (v0.32.0):** as planned. Python and native readers refuse the same
   malformed files (shared cases in `tests/test_player.py`); the keys and
   Shift+L save were checked on a private Xvfb.
-- [~] **Import lyrics from LRCLIB** (p3) [feature] (added 2026-12-29)
+- [x] **Import lyrics from LRCLIB** (p3) [feature] (added 2026-12-29) (done 2026-12-30 04:30)
   Look up synced lyrics by artist, title, album and duration
   (lrclib.net/docs), write the same `harmonic.lyrics.v1` file with the
   provider in `source`, and keep it opt-in (network). Check that its terms
   allow local caching before using it.
+  **Done (v0.39.0):** `harmonic lyrics fetch RECORDING` (names from tags or
+  an "Artist - Title" file name; `--artist`/`--title`/`--album`, `-n`).
+  LRCLIB's docs state no license or caching terms; the owner chose to build
+  it for personal use (2026-12-30) with a generic `harmonic/VERSION`
+  User-Agent that does not identify the owner. Live check: Billie Jean, 57
+  lines, the first at 0:29.22.
 - [x] **Support Unicode text rendering** (p2) [feature] (added 2026-10-22) (done 2026-12-29 21:20)
   Replace the ASCII bitmap font before translated lyrics/non-ASCII metadata.
   **Plan (owner, 2026-12-29):** FreeType + fontconfig (system libraries; a

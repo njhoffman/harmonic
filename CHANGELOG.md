@@ -5,6 +5,17 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-30
+
+### Added
+
+- `harmonic lyrics fetch RECORDING` fetches a recording's synced lyrics from LRCLIB and imports
+  them like an LRC file. It looks the recording up by artist, title, album and duration; the
+  names come from its tags or an `Artist - Title` file name, and `--artist`, `--title` and
+  `--album` replace them. `-n` prints the request without sending it. It is the only command
+  that uses the network, and only when run. LRCLIB states no license for its lyrics, so keep
+  fetched lyrics for personal use.
+
 ## [0.38.0] - 2026-12-30
 
 ### Added
@@ -1273,7 +1284,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.38.0...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.39.0...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1359,3 +1370,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.36.1]: https://github.com/njhoffman/harmonic/tree/v0.36.1
 [0.37.0]: https://github.com/njhoffman/harmonic/tree/v0.37.0
 [0.38.0]: https://github.com/njhoffman/harmonic/tree/v0.38.0
+[0.39.0]: https://github.com/njhoffman/harmonic/tree/v0.39.0

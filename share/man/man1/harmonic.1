@@ -170,7 +170,7 @@ Play the whole catalog in turn
 Play it with a MilkDrop preset
 .RE
 .SS harmonic lyrics
-Import line\-timed lyrics from LRC files and correct their timing.
+Import timed lyrics from LRC files or LRCLIB and correct their timing.
 .PP
 .nf
 harmonic lyrics COMMAND [ARGUMENTS]
@@ -231,6 +231,49 @@ Import Billie Jean's lyrics
 .fi
 .RS 6
 Replace them with another LRC, found by the audio file
+.RE
+.SS harmonic lyrics fetch
+Fetch a recording's synced lyrics from LRCLIB (network).
+.PP
+.nf
+harmonic lyrics fetch RECORDING [switches]
+.fi
+.PP
+The only command that uses the network, and only when run: it asks lrclib.net for lyrics matching the artist, title, album and duration (within 2 s), and imports its synced LRC as harmonic lyrics import would. The names come from the recording's tags, else an "Artist \- Title" file name; the switches replace them. Requests send only those names, the duration and the client name harmonic/VERSION. LRCLIB states no license for its lyrics: keep fetched lyrics for personal use.
+.TP
+\fIRECORDING\fR
+An analysis bundle, its manifest.json, or the audio file
+.TP
+\fB\-\-artist=NAME\fR
+Artist to look up instead of the tags'
+.TP
+\fB\-\-title=NAME\fR
+Title to look up instead of the tags'
+.TP
+\fB\-\-album=NAME\fR
+Album to look up; narrows the match
+.TP
+\fB\-\-replace\fR
+Fetch over existing lyrics, dropping their timing correction
+.TP
+\fB\-n, \-\-dry\-run\fR
+Print the request without sending it
+.TP
+\fB\-\-json\fR
+Write machine\-readable results to stdout
+.PP
+.nf
+  harmonic lyrics fetch data/analysis/billie\-jean \-\-artist='Michael Jackson' \-\-title='Billie Jean'
+.fi
+.RS 6
+Fetch Billie Jean's synced lyrics
+.RE
+.PP
+.nf
+  harmonic lyrics fetch 'data/tracks/Michael Jackson \- Billie Jean.mp3' \-n
+.fi
+.RS 6
+Show the request the file's tags would make
 .RE
 .SS harmonic lyrics show
 Print a recording's timed lyrics and where they came from.
@@ -1201,6 +1244,15 @@ Where lyrics files live (default: $XDG_DATA_HOME/harmonic/lyrics)
 .TP
 \fBXDG_DATA_HOME\fR
 Lyrics files live in harmonic/lyrics under it (default: ~/.local/share)
+.TP
+\fBHARMONIC_LYRICS_DIR\fR
+Where lyrics files live (default: $XDG_DATA_HOME/harmonic/lyrics)
+.TP
+\fBXDG_DATA_HOME\fR
+Lyrics files live in harmonic/lyrics under it (default: ~/.local/share)
+.TP
+\fBHARMONIC_LRCLIB_URL\fR
+Another LRCLIB server (default: https://lrclib.net)
 .TP
 \fBHARMONIC_LYRICS_DIR\fR
 Where lyrics files live (default: $XDG_DATA_HOME/harmonic/lyrics)

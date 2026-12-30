@@ -75,7 +75,7 @@ Commands:
   analyze         Extract a recording's original-mix features into a new bundle
   catalog         Keep local recording identities and their verified bundles
   play            Find a recording in the catalog and play it
-  lyrics          Import line-timed lyrics from LRC files and correct their
+  lyrics          Import timed lyrics from LRC files or LRCLIB and correct their
                   timing
   sam             Prepare, validate, stitch and score SAM Audio separation jobs
   web             Build and serve the local web interface
@@ -852,9 +852,9 @@ tonal brightness and loudness; `--palette NAME` or P (which keeps its choice
 for the rest of a list) overrides it. Scenes in phase 4 will read the same
 controls.
 
-## Lyrics from LRC files
+## Lyrics from LRC files and LRCLIB
 
-Line-timed lyrics come from local LRC files. They are kept outside the
+Line-timed lyrics come from local LRC files or from LRCLIB. They are kept outside the
 immutable bundles, one `harmonic.lyrics.v1` JSON file per recording, named by
 its source-file SHA-256 under `$XDG_DATA_HOME/harmonic/lyrics/` (default
 `~/.local/share/harmonic/lyrics/`; `HARMONIC_LYRICS_DIR` overrides it). Every
@@ -864,6 +864,21 @@ bundle of that recording, mix or SAM, finds the same file.
 .venv/bin/harmonic lyrics import data/analysis/billie-jean 'data/tracks/Michael Jackson - Billie Jean.lrc'
 .venv/bin/harmonic lyrics show data/analysis/billie-jean
 .venv/bin/harmonic lyrics offset data/analysis/billie-jean 250
+```
+
+`harmonic lyrics fetch RECORDING` asks [LRCLIB](https://lrclib.net) for synced
+lyrics and imports them the same way. It is the only command that uses the
+network, and only when run. It looks the recording up by artist, title, album
+(when known) and duration; LRCLIB matches the duration within 2 s. The names
+come from the recording's tags, else an `Artist - Title` file name;
+`--artist`, `--title` and `--album` replace them, and `-n` prints the request
+without sending it. A request carries only those names, the duration and the
+client name `harmonic/VERSION`. LRCLIB states no license for its lyrics, so
+keep fetched lyrics for personal use.
+
+```sh
+.venv/bin/harmonic lyrics fetch data/analysis/billie-jean -n   # the request only
+.venv/bin/harmonic lyrics fetch data/analysis/billie-jean
 ```
 
 `harmonic catalog import` also imports a `Track.lrc` found next to

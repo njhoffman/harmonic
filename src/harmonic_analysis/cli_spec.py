@@ -355,7 +355,7 @@ _RECORDING = Arg("RECORDING", "An analysis bundle, its manifest.json, or the aud
                  complete="file")
 
 LYRICS = Command(
-    "lyrics", "Import line-timed lyrics from LRC files and correct their timing",
+    "lyrics", "Import timed lyrics from LRC files or LRCLIB and correct their timing",
     description="Lyrics are kept outside the immutable bundles, one file per recording named by its "
                 "source-file SHA-256, so every bundle of that recording finds them. The file keeps what "
                 "the LRC said apart from your timing correction. harmonic catalog import picks up a "
@@ -373,6 +373,26 @@ LYRICS = Command(
                 examples=((f"harmonic lyrics import {BUNDLE} {LRC}", "Import Billie Jean's lyrics"),
                           (f"harmonic lyrics import {TRACK} ~/Downloads/billie-jean.lrc --replace",
                            "Replace them with another LRC, found by the audio file"))),
+        Command("fetch", "Fetch a recording's synced lyrics from LRCLIB (network)",
+                description="The only command that uses the network, and only when run: it asks lrclib.net "
+                            "for lyrics matching the artist, title, album and duration (within 2 s), and "
+                            "imports its synced LRC as harmonic lyrics import would. The names come from the "
+                            "recording's tags, else an \"Artist - Title\" file name; the switches replace them. "
+                            "Requests send only those names, the duration and the client name harmonic/VERSION. "
+                            "LRCLIB states no license for its lyrics: keep fetched lyrics for personal use.",
+                arguments=(_RECORDING,),
+                switches=(Switch("--artist", "Artist to look up instead of the tags'", value="NAME"),
+                          Switch("--title", "Title to look up instead of the tags'", value="NAME"),
+                          Switch("--album", "Album to look up; narrows the match", value="NAME"),
+                          Switch("--replace", "Fetch over existing lyrics, dropping their timing correction"),
+                          Switch("--dry-run", "Print the request without sending it", short="-n"),
+                          Switch("--json", "Write machine-readable results to stdout")),
+                environment=(*LYRICS_ENVIRONMENT,
+                             ("HARMONIC_LRCLIB_URL", "Another LRCLIB server (default: https://lrclib.net)")),
+                files=LYRICS_FILES,
+                examples=((f"harmonic lyrics fetch {BUNDLE} --artist='Michael Jackson' --title='Billie Jean'",
+                           "Fetch Billie Jean's synced lyrics"),
+                          (f"harmonic lyrics fetch {TRACK} -n", "Show the request the file's tags would make"))),
         Command("show", "Print a recording's timed lyrics and where they came from",
                 arguments=(_RECORDING,),
                 switches=(Switch("--json", "Write the whole lyrics file to stdout"),),

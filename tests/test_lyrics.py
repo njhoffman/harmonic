@@ -1,9 +1,11 @@
 import contextlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
 import os
 from pathlib import Path
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -226,6 +228,122 @@ class CommandTests(TemporaryStore):
         source, samples = lyrics.recording(audio, need_samples=False)
         self.assertEqual((len(source), samples), (64, None))
         self.assertEqual(lyrics.recording(self.bundle, need_samples=True), (SOURCE, SAMPLES))
+
+
+class FakeLrclib(BaseHTTPRequestHandler):
+    """Answers /api/get from the class's `answer` (status, headers, body) and records each request."""
+    answer = (200, {}, b"{}")
+    requests: list = []
+
+    def do_GET(self):
+        type(self).requests.append({"path": self.path, "agent": self.headers.get("User-Agent")})
+        status, headers, body = type(self).answer
+        self.send_response(status)
+        for key, value in {"Content-Type": "application/json", **headers}.items():
+            self.send_header(key, value)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format, *args):
+        pass
+
+
+SYNCED = "[00:01.00] first line\n[00:20.50] second line\n[00:30.00]"
+
+
+class FetchTests(CommandTests):
+    def setUp(self):
+        super().setUp()
+        (self.bundle / "manifest.json").write_text(json.dumps(
+            {"source": {"sha256": SOURCE, "path": "/music/Some Artist - Some Song.flac", "tags": {}},
+             "audio": {"sample_count": SAMPLES}}))
+        FakeLrclib.requests = []
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeLrclib)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        patcher = patch.dict(os.environ, {"HARMONIC_LRCLIB_URL": f"http://127.0.0.1:{self.server.server_address[1]}"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def answer(self, status=200, body=None, headers=None):
+        record = {"id": 42, "trackName": "Some Song", "artistName": "Some Artist", "albumName": "Album",
+                  "duration": 60.0, "instrumental": False, "plainLyrics": "first line", "syncedLyrics": SYNCED}
+        FakeLrclib.answer = (status, headers or {}, body if body is not None else json.dumps(record).encode())
+
+    def test_fetch_imports_synced_lyrics_from_the_file_name(self):
+        self.answer()
+        status, out, err = self.run_command("fetch", self.bundle)
+        self.assertEqual(status, 0, err)
+        self.assertIn("Imported 2 lines from LRCLIB (Some Artist - Some Song)", out)
+        [request] = FakeLrclib.requests
+        self.assertEqual(request["path"], "/api/get?artist_name=Some+Artist&track_name=Some+Song&duration=60")
+        self.assertRegex(request["agent"], r"^harmonic/\d+\.\d+\.\d+$")  # nothing that names the owner
+        document = lyrics.load(lyrics.lyrics_path(SOURCE), SOURCE, SAMPLES)
+        self.assertEqual([line["text"] for line in document["lines"]], ["first line", "second line"])
+        self.assertEqual(document["lines"][1]["end_sample"], 30 * RATE)  # the empty timestamp ends it
+        self.assertEqual((document["source"]["provider"], document["source"]["id"]), ("lrclib", 42))
+        self.assertEqual(document["source"]["tags"]["ti"], "Some Song")
+        self.assertEqual(document["warnings"], [])
+        status, out, _ = self.run_command("show", self.bundle)
+        self.assertIn("Some Artist - Some Song · 2 lines", out)
+
+    def test_switches_and_tags_name_the_recording(self):
+        self.answer()
+        (self.bundle / "manifest.json").write_text(json.dumps(
+            {"source": {"sha256": SOURCE, "path": "/x/track01.flac",
+                        "tags": {"ARTIST": "Tag Artist", "TITLE": "Tag Title", "album": "Tag Album"}},
+             "audio": {"sample_count": SAMPLES}}))
+        status, out, _ = self.run_command("fetch", self.bundle, "-n")
+        self.assertEqual(status, 0)
+        self.assertIn("artist_name=Tag+Artist&track_name=Tag+Title&album_name=Tag+Album&duration=60", out)
+        self.assertEqual(FakeLrclib.requests, [])  # a dry run sends nothing
+        status, out, _ = self.run_command("fetch", self.bundle, "--title=Other", "--album=B", "--json", "-n")
+        self.assertEqual(json.loads(out)["title"], "Other")
+        self.assertIn("album_name=B&", json.loads(out)["url"])
+
+    def test_without_names_it_asks_for_them(self):
+        (self.bundle / "manifest.json").write_text(json.dumps(
+            {"source": {"sha256": SOURCE, "path": "/x/track01.flac", "tags": {}}, "audio": {"sample_count": SAMPLES}}))
+        status, _, err = self.run_command("fetch", self.bundle)
+        self.assertEqual(status, 1)
+        self.assertIn("pass --artist and --title", err)
+        self.assertEqual(FakeLrclib.requests, [])
+
+    def test_existing_lyrics_are_kept_without_asking_the_network(self):
+        self.answer()
+        self.assertEqual(self.run_command("fetch", self.bundle)[0], 0)
+        lyrics.set_offset(lyrics.lyrics_path(SOURCE), 120)
+        status, _, err = self.run_command("fetch", self.bundle)
+        self.assertEqual(status, 1)
+        self.assertIn("--replace to fetch over it", err)
+        self.assertEqual(len(FakeLrclib.requests), 1)
+        status, out, _ = self.run_command("fetch", self.bundle, "--replace")
+        self.assertEqual(status, 0)
+        self.assertIn("Dropped the previous correction of +120 ms", out)
+
+    def test_answers_without_usable_lyrics(self):
+        cases = [((404, json.dumps({"name": "TrackNotFound"}).encode()), "no lyrics for this artist"),
+                 ((429, b"{}", {"Retry-After": "7"}), "429 Too Many Requests; retry after 7 s"),
+                 ((200, json.dumps({"instrumental": True, "syncedLyrics": None}).encode()), "instrumental"),
+                 ((200, json.dumps({"instrumental": False, "plainLyrics": "a", "syncedLyrics": None}).encode()),
+                  "only untimed lyrics"),
+                 ((200, b"<html>"), "other than JSON"),
+                 ((200, json.dumps({"syncedLyrics": "[01:30.00] too late"}).encode()), "past the end")]
+        for answer, message in cases:
+            with self.subTest(message=message):
+                self.answer(*answer[:2], *(answer[2:] or ()))
+                status, _, err = self.run_command("fetch", self.bundle)
+                self.assertEqual(status, 1)
+                self.assertIn(message, err)
+                self.assertFalse(lyrics.lyrics_path(SOURCE).exists())
+
+    def test_unreachable_server(self):
+        with patch.dict(os.environ, {"HARMONIC_LRCLIB_URL": "http://127.0.0.1:9"}):
+            status, _, err = self.run_command("fetch", self.bundle)
+        self.assertEqual(status, 1)
+        self.assertIn("Cannot reach LRCLIB", err)
 
 
 if __name__ == "__main__":
