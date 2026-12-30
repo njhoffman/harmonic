@@ -64,41 +64,6 @@ Local evidence is ignored by Git. See the
   worker guide). The failure reproduces on conventional singing: vocal-only
   target gain is 0.19 (Arise) and 0.43–0.47 (Al James), with Angels at 0.66–0.94.
   In mixes the vocal is extracted at 0.77–0.97.
-- [ ] **Review full-song vocal consistency and seams** (p1) [test] (added 2026-11-19)
-  Compare the aligned 72–98 second source, vocal target, and residual clips
-  in `data/source-check-v0.12.0/vocal-review/`. Check whether a vocal phrase
-  fades out of the target or stays in the residual at 80–90 seconds. Then
-  review the full tracks and the unnormalized seam clips at 24, 72, 80, 88,
-  and 264 seconds in `data/source-check-v0.12.0/seam-review/`. Listening
-  review and approval remain incomplete. **Owner finding (2026-11-20):** vocals
-  drop out of the reviewed target and remain in the residual. This confirms the
-  audible dropout; other seams and the full track still need review.
-  On 2026-11-20, the original artifacts were
-  recovered from Charon and revalidated on Minerva. A six-clip playlist with
-  72–98 and 82–88 second mix/target/residual comparisons is available on both
-  computers at `data/recovery-minerva-20261120/listening/review-order.m3u`.
-  The full-song vocal-only 20s/2s candidate completed on Blackwell across
-  17 chunks. The checksum-verified focused and full-track playlists are under
-  `data/aws-gpu/vocal-full-song/listening/` on Minerva and Charon. The owner
-  reviewed five focused sections. The 20s candidate had clearer vocal entry
-  at 24–36 seconds, improved the main dropout at 78–96 seconds, and stayed
-  mostly vocal at 258–270 seconds. Both window lengths left singing in the
-  residual at 116–124 seconds. Full-song listening approval remains open.
-  **Four-way Billie Jean review (owner, 2026-12-03):** notes in
-  `data/aws-gpu/vocal-prompt-song/listening-notes.md`. The owner chose
-  `singing voice` 20s/2s and approved its vocal and seams: no audible
-  crossfade artifacts, a consistent vocal through the song, and a residual with
-  "hardly any voice bleeding, consistent and seamless" instruments.
-  Consistency is not approved, for two reasons. First, before the vocal enters
-  (0-30 s; presence 0.08 at 15-23 s) the target carries the mix. Second, the
-  bass, keyboard and drum bleed in the target changes in steps (bass leaves at
-  about 2:10 and returns 2:30-3:10; drums thin in the residual from 3:20). The
-  step at 2:06 falls on a chunk seam (126-128 s), which suggests each chunk
-  settles its bleed on its own. `man singing` 20s lost the vocal for whole
-  chunks (target nearly silent 1:48-2:25 and at 116-124 s, both
-  chunk-aligned). Both 10 s versions switched instruments every few chunks
-  and left vocal in the residual (1:45, 2:35). Follow-ups: "Gate vocal targets
-  where presence is low" and "Even out chunk-to-chunk bleed in vocal targets".
 - [x] **Establish a consistent context and prompt policy** (p1) [test] (done 2026-12-03 18:12)
   The 80–90 second repeat reproduced the dropout. The owner heard the phrase
   in the 75–95 second target with bass bleed and quieter vocals in its residual.
@@ -150,61 +115,6 @@ Local evidence is ignored by Git. See the
   even though 10 s scored slightly better on MUSDB18 (0.880 against 0.862).
   Bass keeps the same 20 s chunks for now: MUSDB favoured 10 s for bass, and
   per-target chunk lengths would need separate plans.
-- [ ] **Gate vocal targets where presence is low** (p1) [feature] (added 2026-12-03)
-  On Billie Jean the `singing voice` target carries the mix before the vocal
-  enters (presence 0.08 at 15-23 s), and MUSDB absent targets are always filled
-  with a whole instrument. Decide whether the gate belongs in the feature
-  bundle or in the scene layer, which already receives the raw presence. In
-  the bundle it would attenuate target features where presence is below 0.36
-  (with a short ramp). In the scene layer it would read presence as it does
-  now. Then check the Billie Jean intro by ear.
-  **Implemented (v0.25.0, bundle):** schema 4 adds `gated_target` /
-  `gated_residual` streams for `singing voice` (0.36) and `drums playing`
-  (0.16): 0.52 s pre-open and hold, 50 ms ramp, removed audio moved into the
-  residual. On Billie Jean the gate is closed 0-12.8 s and 15.0-28.8 s (vocal
-  enters about 30 s) and for six short gaps (52.3-54.1, 68.5-70.1, 207.8-208.4,
-  213.8-214.0, 216.0-216.6, 294.7-295.9 s). **Owner listening pending:**
-  `data/aws-gpu/vocal-prompt-song/gate-review/` (`listening/gate-review.m3u`,
-  `listening-notes.md`) on Minerva and Charon.
-  Over 134 MUSDB18 tracks (2026-12-04) the best `singing voice` threshold is
-  0.40 (90% 0.38-0.44; 0.36 now) and `drums playing` 0.18 (0.14-0.24; 0.16
-  now). Consider 0.40 for vocals with the gate review.
-- [ ] **Even out chunk-to-chunk bleed in vocal targets** (p2) [test] (added 2026-12-03)
-  The Billie Jean `singing voice` 20s target keeps differing amounts of bass,
-  keyboard and drums from one chunk to the next (owner, 2026-12-03). A
-  bass-band share step at 126 s falls on a seam. Measure each chunk's band
-  shares on the stitched song, and test whether a longer overlap or longer
-  chunks reduce the steps.
-  **Measured (2026-12-03, local, no stems needed):** in each 2 s overlap, two
-  neighbouring chunks separated the same audio, so their disagreement there
-  measures chunk-to-chunk inconsistency directly. Disagreement is the
-  difference in target share of the mix's band energy. For 20s/2s, bass
-  30-150 Hz has median 0.10, p90 0.18, max 0.57 (at 18 s, inside the gated
-  intro; next are 0.19 at 126 s, the owner's 2:10 bass step, and 0.17 at 90 s).
-  Low-mid has median 0.10, p90 0.29. 10s/2s is clearly worse on bass (median
-  0.14, p90 0.45), which matches the owner hearing more switching. Outside the
-  gated intro, 20s/2s steps are modest but audible.
-  **GPU run (2026-12-03, v0.26.1, about 16 instance-minutes):** in
-  `data/aws-gpu/song-policy-v0.26.1/` (`measurements.json`, `stitched/`).
-  Overlap disagreement, vocal target (median / p90):
-  - 20s/2s: bass 0.10 / 0.18, vocal band 0.17 / 0.31.
-  - 20s/4s: bass 0.10 / 0.22, vocal 0.19 / 0.43. No better than 2 s.
-  - 30s/4s: bass 0.04 / 0.16, vocal 0.07 / 0.19. The most consistent
-    everywhere, over 11 overlaps.
-
-  Seams fall at different song times in each version, so content and
-  setting are mixed. On MUSDB18, 30 s context never improved gain.
-  **Next:** owner listening of 30s/4s against 20s/2s (seams and bleed), then
-  decide the chunk default.
-  **Command and packet (v0.27.0):** the measurement is
-  `harmonic-sam overlap-bleed PLAN RESULTS [--target NAME] [--output FILE]`
-  (`sam_chunks.overlap_disagreement`; chunk WAVs are checked against their
-  reports). The packet in `data/aws-gpu/song-policy-v0.26.1/bleed-review/`
-  (`listening/bleed-review.m3u`, `listening-notes.md`, on Minerva and Charon)
-  plays the mix, then 20s/2s and 30s/4s target and residual, for the seams
-  where either steps most: 80, 145, 236 and 271 s. **Owner listening
-  pending;** the default stays 20s/2s until then. The first attempt (`song-policy-v0.26/`)
-  stopped on the justfile `HOME` bug fixed in v0.26.1.
 - [x] **Build a reference-based vocal benchmark** (p1) [test] (done 2026-11-26 00:07)
   Prepare mixture, vocal-only, and accompaniment-only jobs from aligned
   stems. Validate job and result identity, score reference contributions,
@@ -251,38 +161,6 @@ Local evidence is ignored by Git. See the
   first-second misses are model errors at the job start; in set 17 a faint voice
   appears about 2 s after the flagged second, so that window is a false alarm
   next to a brief real vocal.
-- [ ] **Find a bass presence prompt that does not fire on guitar** (p2) [test] (added 2026-12-03)
-  Owner listening (2026-12-03) heard guitar in every absent-bass target that
-  `bass guitar playing` presence scored 0.66-0.99 (sets 6, 9, 12, 25, 26). Score
-  alternative presence prompts ("bass", "bass line", "electric bass", "low bass
-  notes") on the wide run's no-bass and mix jobs (presence only, no separation)
-  and compare AUC and absent recall with `just sam-musdb-analyze`. Needs the GPU host.
-  **Prepared (v0.29.0):** `just sam-musdb-retarget` copied the wide run's 90
-  non-context jobs with `bass guitar playing` (baseline), `bass`, `bass line`,
-  `electric bass` and `low bass notes` into `data/aws-gpu/bass-prompts/prepared/`.
-  Presence is measured inside separation, so the run separates too (about 17
-  GPU-minutes; the clips also allow listening for guitar fill-in).
-  **GPU run (2026-12-03, v0.29.0, about 35 instance-minutes):** in
-  `data/aws-gpu/bass-prompts/` (`analysis.json`). AUC / best threshold /
-  present / absent recall: `bass guitar playing` 0.902 / 0.34 / 0.95 / 0.67
-  (reproduces the wide run), `bass` 0.952, `bass line` 0.948, `electric bass`
-  0.950, `low bass notes` 0.966 / 0.46 / 0.94 / 0.91. `low bass notes` clears
-  the owner's guitar sets 9, 12 and 26, is at threshold on 6 and still fires on
-  25; set 27's bass is missed by all. **Owner listening pending:**
-  `listening/review.m3u` (10 sets). Then decide whether `low bass notes`
-  replaces `bass guitar playing` in `DEFAULT_TARGETS` (new jobs, new
-  thresholds) and whether bass can leave `low_confidence`.
-  **All MUSDB18 tracks (2026-12-04):** over 134 tracks (standard cases) the
-  `low bass notes` threshold is 0.60 (90% 0.48-0.68; AUC 0.947) and `bass
-  guitar playing` 0.56 (0.42-0.72; AUC 0.898). On natural 10 s windows with
-  drums and guitars/keys but no bass, `bass guitar playing` fires in 42-48% at
-  0.34 and `low bass notes` in 16-19% at 0.46, 7-15% at 0.60
-  (workers/sam_audio/README.md). Before deciding, check by ear: Black Bloc 178 s
-  and Triviul - Dorothy 6 s (bass missed), North To Alaska 86 s (fires, no bass
-  stem). **Owner listening pending:** `data/aws-gpu/train-bass/listening/`
-  (`review.m3u`, 12 sets of 10 s: 4 misses, 4 false alarms, 4 where only
-  `bass guitar playing` fires; each plays input, the bass or other stem, both
-  targets and the `low bass notes` residual).
 - [x] **Keep chunk-edge presence out of stitched songs** (p2) [feature] (done 2026-12-03 18:33)
   `singing voice` presence misses 27% of first-second vocal windows of a job
   against 7% inside (wide run, 2026-12-03). `stitch_presence` in `sam_chunks.py`
@@ -338,31 +216,6 @@ Local evidence is ignored by Git. See the
   bundles carry raw probabilities with provenance; older results read as
   presence unknown; bass is flagged `low_confidence`; the source inspector
   shows the probability. Verified end to end on a Blackwell GPU.
-- [ ] **Choose per-source presence thresholds for scenes** (p2) [feature] (added 2026-11-26)
-  The bundle stores raw probabilities. Pick scene thresholds (vocals about 0.2
-  on MUSDB18) and decide how scenes treat `low_confidence` bass and
-  `unbenchmarked` prompts. Validate on Billie Jean by listening.
-  **Decision (2026-12-03):** scenes use the bundle's gated streams for
-  `singing voice` (0.36) and `drums playing` (0.16), the same thresholds as the
-  gate, and read bass and `unbenchmarked` prompts as raw levels only, never as
-  presence. Remaining: the by-ear check of the gate (gate-review packet), then
-  the scene controller (local experience section) implements it.
-  **Wide-run thresholds (2026-11-26, 1 s mean probability, best balanced
-  accuracy):** `singing voice` 0.36 (present/absent recall 0.92/0.95; the
-  upstream 0.3 is nearly as good), `drums playing` 0.16 (0.94/0.98),
-  `bass guitar playing` 0.36 (0.94/0.69: keep `low_confidence`), `man singing`
-  0.10 and `woman singing` 0.06. The gendered prompts detect a voice type, not
-  vocal presence; gate scenes on `singing voice`. Implement once the prompt
-  default is decided.
-  **Listening (2026-12-03):** `singing voice` 0.36 and `drums playing` 0.16
-  rejected every absent target by ear, so keep them. Bass presence cannot gate
-  scenes on its own: it fires on guitar (0.66-0.99). Keep bass `low_confidence`
-  until a presence prompt that separates bass from guitar is found.
-  **Per-track spread (2026-12-03):** each track's own best cutoff ranges over
-  0.14-0.56 for `singing voice`, 0.04-0.46 for drums and 0.16-0.94 for bass.
-  At the global cutoffs, 11 of 16 tracks lose 0.03 balanced accuracy or less on
-  vocals; 5 lose 0.07-0.11 (AM Contra, Motor Tapes, Nerve 9, PR - Happy Daze,
-  Secretariat). Selection groups do not predict the best cutoff.
 - [x] **Test adaptive per-song presence thresholds** (p2) [test] (done 2026-12-03 21:03)
   Each method picks one track's cutoff from that track's own presence values,
   with no labels (`data/aws-gpu/musdb-wide-run/adaptive/study.py`,
@@ -599,11 +452,6 @@ Local evidence is ignored by Git. See the
   bass, voice, brightness, intensity) with lookahead smoothing in
   `native/src/scene.cpp`; a controls view and a palette backdrop; five
   palettes picked from tonal brightness and loudness, `--palette`/P override.
-- [ ] **Tune the scene controls by watching real songs** (p2) [test] (added 2026-12-29)
-  The smoothing times, lookahead and normalization percentiles are first
-  guesses, checked only on Billie Jean's render. Watch the controls view on
-  contrasting recordings (quiet, dense, no drums, a cappella) and adjust;
-  check the palette heuristic's thresholds the same way.
 - [x] **Connect catalog selection to playback** (p2) [feature] (added 2026-10-22) (done 2026-12-29 21:25)
   Select a registered bundle/location and add playlist navigation while retaining
   checksum validation. SAM catalog support depends on complete provenance keys.
@@ -691,12 +539,18 @@ Local evidence is ignored by Git. See the
   scored every job before refusing an existing output. It now refuses first
   (as do `stitch_song` and `prepare_cases`), and ScoreTests takes about 20 s.
   A shorter synthetic core was not needed.
-- [ ] **Halve the cross-correlation FFT in MUSDB scoring** (p3) [perf] (added 2026-12-03)
+- [x] **Halve the cross-correlation FFT in MUSDB scoring** (p3) [perf] (added 2026-12-03) (done 2026-12-30 04:12)
   `sam_musdb.best_lag` pads to the next power of two above `2 * len`
   (2^21 points for 20 s), but lags are limited to `MAX_LAG`, so
   `len + MAX_LAG` (2^20) gives the same correlation. About 1 s of a 2.9 s
   job score. Scores change only at rounding level; re-check the archived
   wide-run scores still reproduce before switching.
+  **Done (v0.36.1):** the transform is `max(len) + MAX_LAG` long, rounded up
+  to a power of two. A 20 s correlation takes 165 ms instead of 298 ms. The
+  old code reproduced all 139 archived wide-run score files bit for bit; the
+  new one differs by at most 8.6e-16 relative (24 files identical, no lag or
+  flag changed). `BestLagTests` compare against a direct correlation at
+  +/-MAX_LAG on the tightest transform size, and fail one sample short of it.
 - [x] **Install the web packages in CI** (p2) [bug] (done 2026-12-03 21:41)
   v0.28.0 made `tests/test_web_frontend.py` a required integration, and CI
   sets `HARMONIC_REQUIRE_INTEGRATION=1` without `npm ci`, so its next run
@@ -720,10 +574,166 @@ Local evidence is ignored by Git. See the
   v0.18.0. Retitle the section and update the sentence.
   **Done (v0.20.1).**
 
+## Listening
+
+Items waiting on owner listening or watching, set aside until those reviews.
+
+- [ ] **Review full-song vocal consistency and seams** (p1) [test] (added 2026-11-19)
+  Compare the aligned 72–98 second source, vocal target, and residual clips
+  in `data/source-check-v0.12.0/vocal-review/`. Check whether a vocal phrase
+  fades out of the target or stays in the residual at 80–90 seconds. Then
+  review the full tracks and the unnormalized seam clips at 24, 72, 80, 88,
+  and 264 seconds in `data/source-check-v0.12.0/seam-review/`. Listening
+  review and approval remain incomplete. **Owner finding (2026-11-20):** vocals
+  drop out of the reviewed target and remain in the residual. This confirms the
+  audible dropout; other seams and the full track still need review.
+  On 2026-11-20, the original artifacts were
+  recovered from Charon and revalidated on Minerva. A six-clip playlist with
+  72–98 and 82–88 second mix/target/residual comparisons is available on both
+  computers at `data/recovery-minerva-20261120/listening/review-order.m3u`.
+  The full-song vocal-only 20s/2s candidate completed on Blackwell across
+  17 chunks. The checksum-verified focused and full-track playlists are under
+  `data/aws-gpu/vocal-full-song/listening/` on Minerva and Charon. The owner
+  reviewed five focused sections. The 20s candidate had clearer vocal entry
+  at 24–36 seconds, improved the main dropout at 78–96 seconds, and stayed
+  mostly vocal at 258–270 seconds. Both window lengths left singing in the
+  residual at 116–124 seconds. Full-song listening approval remains open.
+  **Four-way Billie Jean review (owner, 2026-12-03):** notes in
+  `data/aws-gpu/vocal-prompt-song/listening-notes.md`. The owner chose
+  `singing voice` 20s/2s and approved its vocal and seams: no audible
+  crossfade artifacts, a consistent vocal through the song, and a residual with
+  "hardly any voice bleeding, consistent and seamless" instruments.
+  Consistency is not approved, for two reasons. First, before the vocal enters
+  (0-30 s; presence 0.08 at 15-23 s) the target carries the mix. Second, the
+  bass, keyboard and drum bleed in the target changes in steps (bass leaves at
+  about 2:10 and returns 2:30-3:10; drums thin in the residual from 3:20). The
+  step at 2:06 falls on a chunk seam (126-128 s), which suggests each chunk
+  settles its bleed on its own. `man singing` 20s lost the vocal for whole
+  chunks (target nearly silent 1:48-2:25 and at 116-124 s, both
+  chunk-aligned). Both 10 s versions switched instruments every few chunks
+  and left vocal in the residual (1:45, 2:35). Follow-ups: "Gate vocal targets
+  where presence is low" and "Even out chunk-to-chunk bleed in vocal targets".
+- [ ] **Gate vocal targets where presence is low** (p1) [feature] (added 2026-12-03)
+  On Billie Jean the `singing voice` target carries the mix before the vocal
+  enters (presence 0.08 at 15-23 s), and MUSDB absent targets are always filled
+  with a whole instrument. Decide whether the gate belongs in the feature
+  bundle or in the scene layer, which already receives the raw presence. In
+  the bundle it would attenuate target features where presence is below 0.36
+  (with a short ramp). In the scene layer it would read presence as it does
+  now. Then check the Billie Jean intro by ear.
+  **Implemented (v0.25.0, bundle):** schema 4 adds `gated_target` /
+  `gated_residual` streams for `singing voice` (0.36) and `drums playing`
+  (0.16): 0.52 s pre-open and hold, 50 ms ramp, removed audio moved into the
+  residual. On Billie Jean the gate is closed 0-12.8 s and 15.0-28.8 s (vocal
+  enters about 30 s) and for six short gaps (52.3-54.1, 68.5-70.1, 207.8-208.4,
+  213.8-214.0, 216.0-216.6, 294.7-295.9 s). **Owner listening pending:**
+  `data/aws-gpu/vocal-prompt-song/gate-review/` (`listening/gate-review.m3u`,
+  `listening-notes.md`) on Minerva and Charon.
+  Over 134 MUSDB18 tracks (2026-12-04) the best `singing voice` threshold is
+  0.40 (90% 0.38-0.44; 0.36 now) and `drums playing` 0.18 (0.14-0.24; 0.16
+  now). Consider 0.40 for vocals with the gate review.
+- [ ] **Even out chunk-to-chunk bleed in vocal targets** (p2) [test] (added 2026-12-03)
+  The Billie Jean `singing voice` 20s target keeps differing amounts of bass,
+  keyboard and drums from one chunk to the next (owner, 2026-12-03). A
+  bass-band share step at 126 s falls on a seam. Measure each chunk's band
+  shares on the stitched song, and test whether a longer overlap or longer
+  chunks reduce the steps.
+  **Measured (2026-12-03, local, no stems needed):** in each 2 s overlap, two
+  neighbouring chunks separated the same audio, so their disagreement there
+  measures chunk-to-chunk inconsistency directly. Disagreement is the
+  difference in target share of the mix's band energy. For 20s/2s, bass
+  30-150 Hz has median 0.10, p90 0.18, max 0.57 (at 18 s, inside the gated
+  intro; next are 0.19 at 126 s, the owner's 2:10 bass step, and 0.17 at 90 s).
+  Low-mid has median 0.10, p90 0.29. 10s/2s is clearly worse on bass (median
+  0.14, p90 0.45), which matches the owner hearing more switching. Outside the
+  gated intro, 20s/2s steps are modest but audible.
+  **GPU run (2026-12-03, v0.26.1, about 16 instance-minutes):** in
+  `data/aws-gpu/song-policy-v0.26.1/` (`measurements.json`, `stitched/`).
+  Overlap disagreement, vocal target (median / p90):
+  - 20s/2s: bass 0.10 / 0.18, vocal band 0.17 / 0.31.
+  - 20s/4s: bass 0.10 / 0.22, vocal 0.19 / 0.43. No better than 2 s.
+  - 30s/4s: bass 0.04 / 0.16, vocal 0.07 / 0.19. The most consistent
+    everywhere, over 11 overlaps.
+
+  Seams fall at different song times in each version, so content and
+  setting are mixed. On MUSDB18, 30 s context never improved gain.
+  **Next:** owner listening of 30s/4s against 20s/2s (seams and bleed), then
+  decide the chunk default.
+  **Command and packet (v0.27.0):** the measurement is
+  `harmonic-sam overlap-bleed PLAN RESULTS [--target NAME] [--output FILE]`
+  (`sam_chunks.overlap_disagreement`; chunk WAVs are checked against their
+  reports). The packet in `data/aws-gpu/song-policy-v0.26.1/bleed-review/`
+  (`listening/bleed-review.m3u`, `listening-notes.md`, on Minerva and Charon)
+  plays the mix, then 20s/2s and 30s/4s target and residual, for the seams
+  where either steps most: 80, 145, 236 and 271 s. **Owner listening
+  pending;** the default stays 20s/2s until then. The first attempt (`song-policy-v0.26/`)
+  stopped on the justfile `HOME` bug fixed in v0.26.1.
+- [ ] **Find a bass presence prompt that does not fire on guitar** (p2) [test] (added 2026-12-03)
+  Owner listening (2026-12-03) heard guitar in every absent-bass target that
+  `bass guitar playing` presence scored 0.66-0.99 (sets 6, 9, 12, 25, 26). Score
+  alternative presence prompts ("bass", "bass line", "electric bass", "low bass
+  notes") on the wide run's no-bass and mix jobs (presence only, no separation)
+  and compare AUC and absent recall with `just sam-musdb-analyze`. Needs the GPU host.
+  **Prepared (v0.29.0):** `just sam-musdb-retarget` copied the wide run's 90
+  non-context jobs with `bass guitar playing` (baseline), `bass`, `bass line`,
+  `electric bass` and `low bass notes` into `data/aws-gpu/bass-prompts/prepared/`.
+  Presence is measured inside separation, so the run separates too (about 17
+  GPU-minutes; the clips also allow listening for guitar fill-in).
+  **GPU run (2026-12-03, v0.29.0, about 35 instance-minutes):** in
+  `data/aws-gpu/bass-prompts/` (`analysis.json`). AUC / best threshold /
+  present / absent recall: `bass guitar playing` 0.902 / 0.34 / 0.95 / 0.67
+  (reproduces the wide run), `bass` 0.952, `bass line` 0.948, `electric bass`
+  0.950, `low bass notes` 0.966 / 0.46 / 0.94 / 0.91. `low bass notes` clears
+  the owner's guitar sets 9, 12 and 26, is at threshold on 6 and still fires on
+  25; set 27's bass is missed by all. **Owner listening pending:**
+  `listening/review.m3u` (10 sets). Then decide whether `low bass notes`
+  replaces `bass guitar playing` in `DEFAULT_TARGETS` (new jobs, new
+  thresholds) and whether bass can leave `low_confidence`.
+  **All MUSDB18 tracks (2026-12-04):** over 134 tracks (standard cases) the
+  `low bass notes` threshold is 0.60 (90% 0.48-0.68; AUC 0.947) and `bass
+  guitar playing` 0.56 (0.42-0.72; AUC 0.898). On natural 10 s windows with
+  drums and guitars/keys but no bass, `bass guitar playing` fires in 42-48% at
+  0.34 and `low bass notes` in 16-19% at 0.46, 7-15% at 0.60
+  (workers/sam_audio/README.md). Before deciding, check by ear: Black Bloc 178 s
+  and Triviul - Dorothy 6 s (bass missed), North To Alaska 86 s (fires, no bass
+  stem). **Owner listening pending:** `data/aws-gpu/train-bass/listening/`
+  (`review.m3u`, 12 sets of 10 s: 4 misses, 4 false alarms, 4 where only
+  `bass guitar playing` fires; each plays input, the bass or other stem, both
+  targets and the `low bass notes` residual).
+- [ ] **Choose per-source presence thresholds for scenes** (p2) [feature] (added 2026-11-26)
+  The bundle stores raw probabilities. Pick scene thresholds (vocals about 0.2
+  on MUSDB18) and decide how scenes treat `low_confidence` bass and
+  `unbenchmarked` prompts. Validate on Billie Jean by listening.
+  **Decision (2026-12-03):** scenes use the bundle's gated streams for
+  `singing voice` (0.36) and `drums playing` (0.16), the same thresholds as the
+  gate, and read bass and `unbenchmarked` prompts as raw levels only, never as
+  presence. Remaining: the by-ear check of the gate (gate-review packet), then
+  the scene controller (local experience section) implements it.
+  **Wide-run thresholds (2026-11-26, 1 s mean probability, best balanced
+  accuracy):** `singing voice` 0.36 (present/absent recall 0.92/0.95; the
+  upstream 0.3 is nearly as good), `drums playing` 0.16 (0.94/0.98),
+  `bass guitar playing` 0.36 (0.94/0.69: keep `low_confidence`), `man singing`
+  0.10 and `woman singing` 0.06. The gendered prompts detect a voice type, not
+  vocal presence; gate scenes on `singing voice`. Implement once the prompt
+  default is decided.
+  **Listening (2026-12-03):** `singing voice` 0.36 and `drums playing` 0.16
+  rejected every absent target by ear, so keep them. Bass presence cannot gate
+  scenes on its own: it fires on guitar (0.66-0.99). Keep bass `low_confidence`
+  until a presence prompt that separates bass from guitar is found.
+  **Per-track spread (2026-12-03):** each track's own best cutoff ranges over
+  0.14-0.56 for `singing voice`, 0.04-0.46 for drums and 0.16-0.94 for bass.
+  At the global cutoffs, 11 of 16 tracks lose 0.03 balanced accuracy or less on
+  vocals; 5 lose 0.07-0.11 (AM Contra, Motor Tapes, Nerve 9, PR - Happy Daze,
+  Secretariat). Selection groups do not predict the best cutoff.
+- [ ] **Tune the scene controls by watching real songs** (p2) [test] (added 2026-12-29)
+  The smoothing times, lookahead and normalization percentiles are first
+  guesses, checked only on Billie Jean's render. Watch the controls view on
+  contrasting recordings (quiet, dense, no drums, a cappella) and adjust;
+  check the palette heuristic's thresholds the same way.
+
 ## Completed
 
 ### Verified foundation (completed 2026-11-26)
-
 
 - [x] **Resume SAM song chunks at prompt boundaries** (p2) [feature] (done 2026-11-20 17:36)
   Each completed target/residual pair is checkpointed atomically under its

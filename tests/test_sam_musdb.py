@@ -166,6 +166,47 @@ class PrepareTests(unittest.TestCase):
         self.assertFalse((self.root / "other").exists())
 
 
+class BestLagTests(unittest.TestCase):
+    """best_lag against a brute-force linear correlation at the edges of its lag range."""
+
+    def linear(self, estimate, reference, lag):
+        # sum over m of estimate[m + lag] * reference[m], zero outside both signals
+        start, stop = max(0, -lag), min(len(reference), len(estimate) - lag)
+        return float(np.dot(estimate[start + lag:stop + lag], reference[start:stop]))
+
+    def check(self, length, lag, reference_length=None):
+        rng = np.random.default_rng(length + lag)
+        reference = rng.standard_normal(reference_length or length)
+        estimate = np.zeros(length)
+        source = np.zeros(length)
+        shared = min(length, len(reference))
+        source[:shared] = reference[:shared]
+        if lag >= 0:
+            estimate[lag:] = source[:length - lag]
+        else:
+            estimate[:lag] = source[-lag:]
+        estimate += 0.05 * rng.standard_normal(length)
+        found, best, zero = musdb.best_lag(estimate, reference)
+        scale = np.linalg.norm(estimate) * np.linalg.norm(reference)
+        self.assertEqual(found, lag)
+        self.assertAlmostEqual(best, self.linear(estimate, reference, lag) / scale, places=9)
+        self.assertAlmostEqual(zero, self.linear(estimate, reference, 0) / scale, places=9)
+
+    def test_extreme_lags_with_the_smallest_transform(self):
+        # At the first length, length + MAX_LAG is exactly a power of two (the tightest
+        # size that does not alias); one sample more needs the next power, and a
+        # transform one sample short of length + MAX_LAG would alias there.
+        base = (1 << 14) - musdb.MAX_LAG
+        for length in (base, base + 1):
+            for lag in (musdb.MAX_LAG, -musdb.MAX_LAG, 1, -1, 0):
+                with self.subTest(length=length, lag=lag):
+                    self.check(length, lag)
+
+    def test_unequal_lengths(self):
+        self.check(12000, -musdb.MAX_LAG, reference_length=12500)
+        self.check(12500, musdb.MAX_LAG, reference_length=12000)
+
+
 class ScoreTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

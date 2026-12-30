@@ -258,7 +258,9 @@ def best_lag(estimate, reference) -> tuple[int, float | None, float | None]:
     scale = np.linalg.norm(estimate) * np.linalg.norm(reference)
     if scale == 0:
         return 0, None, None
-    n = len(estimate) + len(reference)
+    # Circular correlation equals the linear one at |lag| <= MAX_LAG once the
+    # transform is at least max(len) + MAX_LAG long, so no 2 * len padding.
+    n = max(len(estimate), len(reference)) + MAX_LAG
     size = 1 << (n - 1).bit_length()
     corr = np.fft.irfft(np.fft.rfft(estimate, size) * np.conj(np.fft.rfft(reference, size)), size)
     lags = np.r_[np.arange(0, MAX_LAG + 1), np.arange(-MAX_LAG, 0)]
