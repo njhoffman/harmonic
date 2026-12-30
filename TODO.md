@@ -5,7 +5,7 @@ and [PLAN.md](PLAN.md) for architecture. Check off only verified work and update
 this file with each approved change. Historical release details are in
 [CHANGELOG.md](CHANGELOG.md).
 
-Reviewed: 2026-12-03
+Reviewed: 2026-12-29
 
 - **P1 `(p1)`**: next quality gates and validation that unblock the SAM milestone.
 - **P2 `(p2)`**: reliability, local improvements, and later integration work.
@@ -595,9 +595,9 @@ Local evidence is ignored by Git. See the
   do not submit copied text to another pane.
 - [x] **Serve the web interface on the LAN** (p2) [feature]
   `just web` binds 0.0.0.0 and prints the LAN URL; `host=127.0.0.1` keeps it
-  local. `harmonic-web serve` itself still defaults to 127.0.0.1.
+  local. `harmonic web serve` itself still defaults to 127.0.0.1.
 - [ ] **Optional access token for LAN web serving** (p3) [feature]
-  `harmonic-web serve` has no authentication, so on the LAN anyone on the
+  `harmonic web serve` has no authentication, so on the LAN anyone on the
   network can read the explorer data and the indexed recordings. Add an
   optional `--token` (query parameter once, then a cookie) in
   `src/harmonic_analysis/web.py` if the server is used on shared networks.
