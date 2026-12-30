@@ -30,7 +30,7 @@ experimental vocal setting, and full-song listening approval remains open.
 Local evidence is ignored by Git. See the
 [worker guide](workers/sam_audio/README.md) for paths and limits.
 
-## Separation quality and playback gates (P1)
+## Separation and playback
 
 - [x] **Make vocal benchmark scoring account for DC offset** (p1) [bug] (done 2026-11-26 01:14)
   Use mean-centered waveforms for reference gains, RMS errors, active-window
@@ -454,7 +454,7 @@ Local evidence is ignored by Git. See the
   Remaining: stop the backdrop through its supervisor (pausing mpv makes it
   restart the backdrop) and measure once without picom.
 
-## Processing reliability and scale (P2)
+## Processing
 
 - [ ] **Define shared SAM cache and cross-version compatibility** (p2) [feature] (added 2026-11-19)
   Job-local resume validates code and recorded runtime identity. Evaluate
@@ -528,7 +528,7 @@ Local evidence is ignored by Git. See the
   zip it reproduces the archived run's references, job inputs, scores, and
   context comparison exactly. Silent present targets now score as dropouts.
 
-## Local experience and integration (P2)
+## Local experience
 
 - [x] **Version 0.22.8 was bumped in only two of four files** (p1) [bug] (done 2026-12-02 21:24)
   Commit 07c47b0 (already pushed with tag v0.22.8) set `pyproject.toml` and `uv.lock`
@@ -605,7 +605,7 @@ Local evidence is ignored by Git. See the
   optional `--token` (query parameter once, then a cookie) in
   `src/harmonic_analysis/web.py` if the server is used on shared networks.
 
-## Later milestones (P3)
+## Later milestones
 
 - [ ] **Build spatial, radial, and vocal/lyric scenes** (p3) [feature] (added 2026-10-22)
   Use validated source features and measure transitions on the target GPU.
