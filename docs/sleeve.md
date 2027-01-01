@@ -42,7 +42,13 @@ sleeve's `offsetMs`.
   of the recording is left out, with a warning. An LRC import refuses the
   file for that; here the lyrics were matched by length already.
 - `end_sample` is the start of the next line that starts later, blank ones
-  included, else `sample_count`.
+  included, else `sample_count`. "Later" compares `S(time + offset)`, after
+  the offset and the clamp: two lines pushed before 0:00 both start at 0, and
+  neither ends the other.
+- Lines are in order of `start_sample`, which both readers require. sleeve's
+  are in order already, in whole milliseconds; sort them all the same.
+- With no line left after the blank and late ones, report that and write
+  nothing. `validate` would accept the empty list.
 
 **`words`**, new and optional in each line: the rows whose `line` is that
 line's index in sleeve's list, in order.
