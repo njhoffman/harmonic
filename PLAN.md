@@ -139,8 +139,8 @@ and peak host RSS 29.855 GiB. Initial downloads and loading brought total run
 time to 221.583 s. No inference stack or checkpoint weights were installed
 locally. This establishes this host/runtime combination for the 10-second job;
 the subsequent full-song run used 19.074 GiB peak reserved CUDA memory and
-29.878 GiB peak host RSS. Other GPUs and longer chunk settings remain unverified. The SAM License was inspected; Perception Models and ImageBind
-declare noncommercial licenses, so distribution/service review remains open.
+29.878 GiB peak host RSS. Other GPUs and longer chunk settings remain unverified. The [license review](docs/licenses.md)
+lists what distribution or a hosted service would need.
 The current mix player remains usable. Track the work in [TODO.md](TODO.md).
 
 ### Proposed first feature contract

@@ -137,52 +137,26 @@ repository without requiring a build or virtual environment.
 
 ## Global task viewers
 
-Use the global `todo-status` and `todo-fzf` commands on your PATH. On this
-workstation they live in `~/.shell/scripts/`, with both scripts kept together.
-These personal tools are no longer shipped in this repository:
+Use the global `todo-status` command on your PATH (on this workstation in
+`~/.shell/scripts/`) and the `fzx -m todos` picker. These personal tools are not
+shipped in this repository:
 
 ```sh
 todo-status --pretty          # Incomplete tasks, grouped by section
 todo-status --all --pretty    # Include completed tasks
-todo-fzf                      # Search/select incomplete tasks
-todo-fzf --all                # Search/select both states
-todo-status --help
-todo-fzf --help
+todo-status --all --check     # List tasks without a priority, category or date
+fzx -m todos                  # Search and select tasks
 ```
-
-Unchecked boxes (`☐`) are dim white, checked boxes (`☑`) are green, and two
-spaces separate each checkbox from its priority marker. Pending priorities use
-red P1, yellow P2, and dim P3 styling. `NO_COLOR` disables ANSI while preserving
-the checkbox icons. The full Markdown checklist remains available through `just todo`.
 
 TODO.md assigns explicit `(p1)`/`(p2)`/`(p3)` priorities and categories to every
 task. P1 covers GPU/SAM and real-device playback validation; P2 covers integration
 and local improvements; P3 covers later scenes, scaling, and services.
-`todo-status --all --check` audits this metadata. Both scripts support
-`--version`/`-v`, another file through `-f FILE`, and help without reading a checklist.
+`NO_COLOR` disables ANSI while preserving the checkbox icons. The full Markdown
+checklist remains available through `just todo`. `todo-status --help` and
+`fzx --help` describe their switches and keys.
 
-The picker keeps incomplete work before completed work in its urgency sort;
-Ctrl-S switches to source-file order. **Ctrl-D** checks off the highlighted
-task in TODO.md and reloads without closing fzf; it disappears from the default
-view and stays checked with `--all`. Already completed tasks stay complete.
-Checking requires Python 3. If the file changes externally, completion refuses
-the stale selection; press Ctrl-S to refresh first. The prompt is the Nerd Font
-list-check icon (`U+F0AE`) followed by one space. Previews and printed selections retain task
-line references and completion state. Its optional clipboard helper is tracked
-as a portability/verification follow-up in TODO.md. For integrations, `todo-status -l` preserves the original
-eight TSV columns and appends `done` (0/1) and the checkbox icon as columns 9/10;
-`--all -l` includes completed records.
-
-In this workstation’s tmux session, **Alt-I** opens the picker in a popup from
-the current pane’s directory. Press Tab to mark multiple tasks and Enter to paste
-the selection into the Codex prompt. Review or edit it, then press Enter again
-to submit. Escape cancels. The binding is in `~/.config/tmux/tmux.conf` and uses
-`todo-fzf --paste PANE` with bracketed paste; it sends no submission key.
-
-Nine optional integration checks discover these commands on PATH and exercise the
-installed global tools. They are skipped when either command is unavailable;
-the remaining application checks run normally. Viewer versions are independent
-of the Harmonic application version.
+Three optional checks exercise the installed `todo-status` against the format
+this checklist uses. They are skipped when it is unavailable.
 
 ## Build
 
@@ -1125,8 +1099,9 @@ job transfer, inference settings, mono/overlap semantics, and dependency license
 observations. Tasks remain tracked in [TODO.md](TODO.md).
 
 Original-mix analysis/playback needs no provider credentials. The SAM worker
-requires Hugging Face authentication on its GPU host. Review the
-licenses of the chosen FFmpeg/SDL/Arrow builds before distributing binaries.
+requires Hugging Face authentication on its GPU host. Read the
+[license review](docs/licenses.md) before distributing binaries, model code or a
+hosted service.
 
 ## Versions and approved releases
 

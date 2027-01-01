@@ -12,9 +12,9 @@ Reviewed: 2026-12-29
 - **P3 `(p3)`**: deferred scenes, library scale, services, and comparisons.
 
 Categories are `[feature]`, `[test]`, `[perf]`, `[bug]`, `[docs]`, and `[chore]`.
-`☐` means incomplete; `☑` means completed. Global `todo-status` and `todo-fzf`
-show incomplete tasks by default; use `--all` for completed tasks or `--help` for
-options. `just todo` retains the complete Markdown checklist.
+`☐` means incomplete; `☑` means completed. Global `todo-status`
+shows incomplete tasks by default; use `--all` for completed tasks or `--help` for
+options; `fzx -m todos` picks them. `just todo` retains the complete Markdown checklist.
 
 **Current gate:** absent targets are never silent. The MUSDB18 benchmark
 (2026-11-26) found that a missing vocal or drum part is filled mainly with
@@ -404,11 +404,16 @@ Local evidence is ignored by Git. See the
   Keep current benchmark WAVs/jobs for quality review. Delete separated audio
   only after validating durable features/provenance and confirming retention
   needs; distinguish raw inference cache from reusable feature artifacts.
-- [ ] **Review licenses before distribution or service use** (p2) [docs] (added 2026-10-22)
-  The SAM License was inspected for the local prototype; Perception Models and
-  ImageBind have noncommercial terms. Resolve dependency use, output reuse,
-  binary/model redistribution, and service permissions before packaging.
-
+- [x] **Review licenses before distribution or service use** (p2) [docs] (added 2026-10-22) (done 2026-12-31 19:26)
+  Done in `docs/licenses.md`: no conflict for local use; what shipping binaries,
+  Stem Fission or SAM would need. The open decisions are the next item.
+- [ ] **Decide the open license questions** (p2) [docs] (added 2026-12-31)
+  From `docs/licenses.md`. (1) The public GitHub repository has no `LICENSE`, so
+  nobody else may use or change it: choose one or keep it on purpose. (2) Before
+  any commercial SAM use, ask Meta which license covers the `core` package of
+  Perception Models (its metadata says FAIR Noncommercial, which also covers
+  outputs; its encoder license and README say Apache-2.0). (3) Before shipping
+  presets, decide on their unstated licenses.
 - [x] **Clean prompt scratch directories whose suffix contains `_`** (p2) [bug] (done 2026-11-26 00:55)
   `workers/sam_audio/worker.py:293` matches `-[a-z0-9]{8}`, but `tempfile.mkdtemp`
   suffixes also use `_`, so about 20% of abandoned prompt checkpoints survive
@@ -541,10 +546,6 @@ Local evidence is ignored by Git. See the
   load is skipped with a warning.
   **Done (v0.35.0):** as planned; the next recording is loaded and verified
   in the background while one plays.
-- [ ] **Make todo-fzf clipboard shortcuts portable** (p2) [bug] (added 2026-10-22)
-  Verify Ctrl-Y/Alt-Y with `~/.shell/scripts/clip/pushclip.sh` here and provide a
-  supported fallback elsewhere. Interactive prompt pasting awaits owner use;
-  do not submit copied text to another pane.
 - [x] **Serve the web interface on the LAN** (p2) [feature] (done 2026-12-03 22:53)
   `just web` binds 0.0.0.0 and prints the LAN URL; `host=127.0.0.1` keeps it
   local. `harmonic web serve` itself still defaults to 127.0.0.1.

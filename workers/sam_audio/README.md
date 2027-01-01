@@ -937,11 +937,10 @@ in `data/aws-gpu/presence-e2e/` (jobs, `output/`, and `local/` bundles).
 ## License observations
 
 The [SAM License](https://github.com/facebookresearch/sam-audio/blob/bb4c6999d2677c7402360e426afc01ddfad6dce0/LICENSE)
-has been inspected for this local prototype; model access is not distribution
-approval for the entire dependency tree. In particular, the selected
+allows use and redistribution, but the
 [Perception Models package](https://github.com/facebookresearch/perception_models/blob/e72b6810b1133e1c879f2cc965d276eb73803f1f/setup.py)
 declares a FAIR Noncommercial Research License, and
 [ImageBind](https://github.com/facebookresearch/ImageBind/blob/53680b02d7e37b19b124fa37bae4b6c98c38f5be/setup.py)
-declares a noncommercial Creative Commons license. Review the actual licenses and
-which components are used before distributing binaries, bundling model code or
-weights, or offering a commercial service. That review remains open in TODO.md.
+a noncommercial Creative Commons one. Which parts the worker uses, and what that
+means for distribution or a service, is in the
+[license review](../../docs/licenses.md).
