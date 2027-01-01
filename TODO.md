@@ -504,6 +504,13 @@ Local evidence is ignored by Git. See the
   it for personal use (2026-12-30) with a generic `harmonic/VERSION`
   User-Agent that does not identify the owner. Live check: Billie Jean, 57
   lines, the first at 0:29.22.
+- [ ] **Fetch lyrics from sleeve, with word times** (p3) [feature] (added 2027-01-01)
+  `harmonic lyrics fetch RECORDING --from sleeve`, beside LRCLIB: several
+  sources, the owner's picks and offsets, and `words` in each line of
+  `harmonic.lyrics.v1`. The contract is agreed: `docs/sleeve.md` (the command,
+  the mapping, what both readers check), and sleeve's `docs/harmonic.md` for
+  what it prints. Add the word checks to the shared Python/native cases.
+  Showing words in the player is separate work.
 - [x] **Support Unicode text rendering** (p2) [feature] (added 2026-10-22) (done 2026-12-29 21:20)
   Replace the ASCII bitmap font before translated lyrics/non-ASCII metadata.
   **Plan (owner, 2026-12-29):** FreeType + fontconfig (system libraries; a

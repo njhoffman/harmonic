@@ -41,6 +41,8 @@
 - Python extracts offline features; C++/SDL3/OpenGL handles playback/rendering.
 - Preserve the sample-based feature timebase and the recording/artifact checksums.
 - Read `README.md` for the bundle contract and `PLAN.md` for the roadmap.
+- Lyrics from sleeve follow `docs/sleeve.md`, agreed with that project. Change the
+  contract there first, and tell sleeve's session.
 - Keep `TODO.md` as the running task checklist. Update it with each approved
   update, check off only verified work, and record blockers such as pending
   model access without marking the dependent implementation complete.
