@@ -10,19 +10,22 @@ legal advice.
 | Use | Status |
 |---|---|
 | Private, local use of everything here | No conflict found |
-| Publishing this source repository | Nothing third-party is bundled, but the repository has no license of its own |
+| Publishing this source repository | Allowed: MIT, with nothing third-party bundled |
 | Shipping the analyzer and player | Possible; needs an LGPL FFmpeg build, license notices, and a decision on presets |
 | Shipping or hosting Stem Fission separation | MIT code and weights; the CUDA libraries have their own terms |
 | Shipping or hosting SAM separation, noncommercial | Allowed; pass on the SAM License |
 | Shipping or hosting SAM separation, commercial | Blocked until the Perception Models question below is answered |
 
+## Harmonic's own license
+
+MIT, since 2027-01-01 ([LICENSE](../LICENSE)). It covers this repository's code and
+documentation only. It changes none of the terms below: a package or service
+still has to meet those of every component it includes.
+
 ## Decisions still open
 
-1. **Harmonic's own license.** The GitHub repository is public and has no
-   `LICENSE`, so others may read it but have no permission to use, change or
-   redistribute it. Choose a license, or keep it this way on purpose.
-2. **Perception Models, before any commercial use of SAM.** See below.
-3. **Presets, before shipping any.** See below.
+1. **Perception Models, before any commercial use of SAM.** See below.
+2. **Presets, before shipping any.** See below.
 
 ## Analyzer and player
 

@@ -407,13 +407,15 @@ Local evidence is ignored by Git. See the
 - [x] **Review licenses before distribution or service use** (p2) [docs] (added 2026-10-22) (done 2026-12-31 19:26)
   Done in `docs/licenses.md`: no conflict for local use; what shipping binaries,
   Stem Fission or SAM would need. The open decisions are the next item.
+- [x] **Choose Harmonic's license** (p2) [docs] (added 2026-12-31) (done 2027-01-01 00:24)
+  MIT, like the owner's other projects: the owner left the choice to Claude on
+  2027-01-01. It covers Harmonic's own code and docs, not the engines, model
+  weights, presets or music (`docs/licenses.md`).
 - [ ] **Decide the open license questions** (p2) [docs] (added 2026-12-31)
-  From `docs/licenses.md`. (1) The public GitHub repository has no `LICENSE`, so
-  nobody else may use or change it: choose one or keep it on purpose. (2) Before
-  any commercial SAM use, ask Meta which license covers the `core` package of
-  Perception Models (its metadata says FAIR Noncommercial, which also covers
-  outputs; its encoder license and README say Apache-2.0). (3) Before shipping
-  presets, decide on their unstated licenses.
+  From `docs/licenses.md`. (1) Before any commercial SAM use, ask Meta which
+  license covers the `core` package of Perception Models (its metadata says FAIR
+  Noncommercial, which also covers outputs; its encoder license and README say
+  Apache-2.0). (2) Before shipping presets, decide on their unstated licenses.
 - [x] **Clean prompt scratch directories whose suffix contains `_`** (p2) [bug] (done 2026-11-26 00:55)
   `workers/sam_audio/worker.py:293` matches `-[a-z0-9]{8}`, but `tempfile.mkdtemp`
   suffixes also use `_`, so about 20% of abandoned prompt checkpoints survive

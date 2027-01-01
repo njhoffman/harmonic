@@ -5,6 +5,16 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.41.4] - 2027-01-01
+
+### Added
+
+- Harmonic is now under the [MIT License](LICENSE). It covers this repository's code and
+  documentation; engines, model weights, presets and music keep their own terms
+  ([docs/licenses.md](docs/licenses.md)).
+- [docs/sleeve.md](docs/sleeve.md): the agreed contract for taking lyrics with word times from
+  sleeve. The command itself is not built yet.
+
 ## [0.41.3] - 2026-12-31
 
 ### Added
@@ -1366,7 +1376,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.41.3...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.41.4...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1458,3 +1468,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.41.1]: https://github.com/njhoffman/harmonic/tree/v0.41.1
 [0.41.2]: https://github.com/njhoffman/harmonic/tree/v0.41.2
 [0.41.3]: https://github.com/njhoffman/harmonic/tree/v0.41.3
+[0.41.4]: https://github.com/njhoffman/harmonic/tree/v0.41.4

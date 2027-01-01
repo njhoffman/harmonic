@@ -1103,6 +1103,13 @@ requires Hugging Face authentication on its GPU host. Read the
 [license review](docs/licenses.md) before distributing binaries, model code or a
 hosted service.
 
+## License
+
+Harmonic's own code and documentation are under the [MIT License](LICENSE). The
+separation engines, model weights, projectM presets, system libraries, music and
+lyrics it works with keep their own terms; see the
+[license review](docs/licenses.md).
+
 ## Versions and approved releases
 
 Use [Semantic Versioning](https://semver.org/) and annotated Git tags named `vX.Y.Z`.

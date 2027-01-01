@@ -1,7 +1,9 @@
 [project]
 name = "harmonic-analysis"
-version = "0.41.3"
+version = "0.41.4"
 description = "Offline, sample-aligned audio features for Harmonic"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = ["numpy>=2.2,<3", "pyarrow>=20,<27"]
 
