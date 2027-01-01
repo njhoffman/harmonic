@@ -356,10 +356,17 @@ Local evidence is ignored by Git. See the
   Median lag-aligned SDR vocals 16.6 dB (SAM best 5.2), drums 16.4 (7.9),
   bass 12.9 (1.7), other 12.3 (SAM has no prompt); median gain 0.95-0.98
   (SAM 0.83-0.92). Absent stems stay silent: 105 of 109 absent cases pass
-  the 0.05 RMS limit (SAM 6 of 145 across its prompts). Not checked: whether
-  Stem Fission's training data includes the MUSDB18 test split (its card does
-  not say), seams across full songs, and listening. Evidence:
+  the 0.05 RMS limit (SAM 6 of 145 across its prompts). The paper
+  (section 4) says no MUSDB18-HQ tracks were used in training, so the test
+  split is a fair test. Not checked: seams across full songs, and listening.
+  Evidence:
   data/stem-fission/musdb-wide-run/ (results, scores, sam-scores, compare.json).
+- [ ] **Use Stem Fission results as a feature source** (p2) [feature] (added 2026-12-30)
+  It scored far above SAM on vocals, drums and bass, but its results stop at the
+  scorer: the source-feature adapter in `src/harmonic_analysis/bundle.py`
+  accepts only `harmonic.sam-audio-result.v1` and the SAM song result. Accept
+  `harmonic.stem-fission-result.v1` too, add full-song jobs, and keep SAM for
+  prompted sources. Decide after the Stem Fission listening review.
 - [ ] **Define shared SAM cache and cross-version compatibility** (p2) [feature] (added 2026-11-19)
   Job-local resume validates code and recorded runtime identity. Evaluate
   content-level dependency fingerprints and compatibility across versions before
