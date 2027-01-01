@@ -289,6 +289,20 @@ class FetchTests(CommandTests):
         status, out, _ = self.run_command("show", self.bundle)
         self.assertIn("Some Artist - Some Song · 2 lines", out)
 
+    def test_duration_just_under_a_minute_is_carried(self):
+        body = {"id": 1, "duration": 59.997, "syncedLyrics": SYNCED}
+        self.answer(body=json.dumps(body).encode())
+        status, _, err = self.run_command("fetch", self.bundle)
+        self.assertEqual(status, 0, err)
+        document = lyrics.load(lyrics.lyrics_path(SOURCE), SOURCE, SAMPLES)
+        self.assertEqual(document["source"]["tags"]["length"], "1:00.00")
+
+    def test_answer_cut_off_is_an_error_message(self):
+        self.answer(headers={"Content-Length": "9999"}, body=b"{}")
+        status, _, err = self.run_command("fetch", self.bundle)
+        self.assertEqual(status, 1)
+        self.assertIn("Cannot reach LRCLIB", err)
+
     def test_switches_and_tags_name_the_recording(self):
         self.answer()
         (self.bundle / "manifest.json").write_text(json.dumps(

@@ -3,7 +3,8 @@
 Runs in its own environment (workers/stem_fission). Reads the same job directories as the SAM
 worker (job.json and input.npy) and writes one result directory per job: a 48 kHz mono float32
 WAV per stem and a report.json. A job whose report exists is skipped, so an interrupted run
-resumes; a job is written to a hidden partial directory and renamed when complete.
+resumes; results of another model, other settings or a changed job are refused, not reused. A job
+is written to a hidden partial directory and renamed when complete.
 
 On a GPU the encoder runs over every chunk of a job first, then leaves VRAM for the separator,
 so v1-Small fits the 3 GB a 4 GB desktop card has free.
@@ -199,12 +200,34 @@ def run_job(job_dir: Path, output: Path, separate: Separate, *, provenance: dict
     return final
 
 
+def check_finished(job_dir: Path, result: Path, provenance: dict, settings: dict) -> None:
+    """Refuse a finished result that this run would not reproduce; where it ran does not matter."""
+    def comparable(values: dict) -> dict:
+        return {key: value for key, value in values.items() if key not in ("device", "two_pass")}
+
+    try:
+        report = json.loads((result / "report.json").read_text())
+        changed = [name for name, same in (
+            ("job", report["job_sha256"] == digest(job_dir / "job.json")),
+            ("model", report["model"] == provenance),
+            ("settings", comparable(report["settings"]) == comparable(settings))) if not same]
+    except (KeyError, TypeError, AttributeError, ValueError) as error:
+        raise ValueError(f"{result}: unreadable report ({error!r}); move it away to separate the job again") from error
+    if changed:
+        raise ValueError(f"{result} was made with a different {' and '.join(changed)}; use another output directory")
+
+
 def run(jobs: list[Path], output: Path, separate: Separate, *, provenance: dict, settings: dict,
         runtime: dict, peak_vram: Callable[[], int | None] = lambda: None,
         log=lambda message: print(message, flush=True)) -> dict:
     """Run every job that has no report yet; returns counts of done, skipped and total."""
     output.mkdir(parents=True, exist_ok=True)
-    pending = [job for job in jobs if not (output / job.name / "report.json").is_file()]
+    pending = []
+    for job in jobs:
+        if (output / job.name / "report.json").is_file():
+            check_finished(job, output / job.name, provenance, settings)
+        else:
+            pending.append(job)
     skipped = len(jobs) - len(pending)
     if skipped:
         log(f"Resuming: {skipped} of {len(jobs)} jobs already have results")
@@ -239,13 +262,20 @@ def download_weights(model: str, weights_dir: Path, *, attempts: int = 5) -> int
             continue
         for attempt in range(1, attempts + 1):
             offset = partial.stat().st_size if partial.exists() else 0
+            if offset and sha256_file(partial).startswith(prefix):
+                break  # complete, but stopped before the rename; asking for more would answer 416
             request = urllib.request.Request(f"{WEIGHTS_URL}/{name}", headers={"Range": f"bytes={offset}-"})
             try:
                 with urllib.request.urlopen(request, timeout=60) as response, partial.open("ab") as handle:
                     if offset and response.status != 206:
                         handle.truncate(0)
+                    expected, received = response.headers.get("Content-Length"), 0
                     while block := response.read(1 << 20):
                         handle.write(block)
+                        received += len(block)
+                # A dropped connection ends the reads without an error: keep the part and resume it.
+                if expected is not None and received < int(expected):
+                    raise OSError(f"connection closed after {received} of {expected} bytes")
                 break
             except OSError as error:
                 print(f"{name}: {error}; retry {attempt} of {attempts}", file=sys.stderr)
@@ -305,6 +335,9 @@ def main() -> int:
     try:
         counts = run(jobs, args.output.resolve(), engine, provenance=engine.provenance, settings=engine.settings,
                      runtime=runtime, peak_vram=engine.peak_vram)
+    except ValueError as error:
+        print(f"stem-fission: {error}", file=sys.stderr)
+        return 1
     except KeyboardInterrupt:
         print("Paused: run the same command again to resume", file=sys.stderr)
         return 130

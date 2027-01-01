@@ -148,6 +148,19 @@ class BudgetTests(unittest.TestCase):
         summary, _ = self.budget([self.library / "cost-2.milk"])
         self.assertEqual(summary["measured"], 1)
 
+    def test_copies_are_measured_once(self):
+        (self.library / "sub/copy.milk").write_text((self.library / "cost-2.milk").read_text())
+        roots = [self.library / "cost-2.milk", self.library / "sub/copy.milk"]
+        summary, messages = self.budget(roots)
+        self.assertEqual((summary["measured"], summary["remaining"], len(self.requested())), (1, 0, 1))
+        self.assertIn("2 presets (1 copies of others), 0 already measured", messages[0])
+        self.assertEqual(len(presets.listing(roots, {"fits"}, self.cache)), 2)  # both still have a tier
+
+    def test_a_record_cut_off_by_a_kill_does_not_swallow_the_next(self):
+        self.cache.write_text('{"kind": "harmonic.pres')
+        self.budget([self.library / "cost-2.milk"])
+        self.assertEqual(len(presets.load_cache(self.cache)), 1)
+
     def test_sample_is_fixed_by_its_seed(self):
         self.budget(sample=2, seed=5)
         chosen = sorted(self.requested())

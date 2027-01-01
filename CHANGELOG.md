@@ -5,6 +5,31 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.41.3] - 2026-12-31
+
+### Added
+
+- [docs/licenses.md](docs/licenses.md): a license review of the analyzer, player, separation engines
+  and data, with what distribution or a hosted service would need.
+
+### Fixed
+
+- `just stem-fission-weights` resumes after a dropped connection instead of discarding the partial
+  file, and finishes a file that was complete but not yet renamed.
+- `just stem-fission-run` refuses to resume into results of another model, other settings or a
+  changed job; it used to skip them and mix the two.
+- `harmonic lyrics fetch` no longer fails when LRCLIB's duration rounds up to a full minute, and
+  reports an answer cut off midway instead of crashing.
+- `harmonic presets budget` measures copies of a preset once (1,636 of the 14,576 installed), and a
+  record cut off by a kill no longer swallows the one after it. A checker that crashes on a busy
+  computer is recorded as crashed, not hung.
+- `just bump` refills an emptied `.cache/uv` instead of stopping halfway.
+
+### Changed
+
+- The README names `fzx -m todos` in place of the retired `todo-fzf`. The `todo-status` checks run
+  again; they had been skipped since `todo-fzf` was removed.
+
 ## [0.41.2] - 2026-12-30
 
 ### Changed
@@ -1341,7 +1366,7 @@ First tagged release, following the untagged 0.1.0 prototype.
 - Playback clock anchoring at the final audio chunk, so playback reaches the
   final sample even when the UI has not queried the clock recently.
 
-[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.41.2...HEAD
+[Unreleased]: https://github.com/njhoffman/harmonic/compare/v0.41.3...HEAD
 [0.2.0]: https://github.com/njhoffman/harmonic/tree/v0.2.0
 [0.2.1]: https://github.com/njhoffman/harmonic/tree/v0.2.1
 [0.3.0]: https://github.com/njhoffman/harmonic/tree/v0.3.0
@@ -1432,3 +1457,4 @@ First tagged release, following the untagged 0.1.0 prototype.
 [0.41.0]: https://github.com/njhoffman/harmonic/tree/v0.41.0
 [0.41.1]: https://github.com/njhoffman/harmonic/tree/v0.41.1
 [0.41.2]: https://github.com/njhoffman/harmonic/tree/v0.41.2
+[0.41.3]: https://github.com/njhoffman/harmonic/tree/v0.41.3

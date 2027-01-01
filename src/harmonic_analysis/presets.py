@@ -136,6 +136,7 @@ class Checker:
                                         stderr=subprocess.PIPE, text=True, bufsize=1, start_new_session=True)
         self.lines: queue.Queue = queue.Queue()
         self.errors: list[str] = []
+        self.timed_out = False
         threading.Thread(target=self._read, args=(self.process.stdout, self.lines), daemon=True).start()
         threading.Thread(target=self._drain, daemon=True).start()
         header = self.next_line(PRESET_TIMEOUT_SECONDS)
@@ -158,6 +159,7 @@ class Checker:
         try:
             return self.lines.get(timeout=timeout)
         except queue.Empty:
+            self.timed_out = True
             return None
 
     def measure(self, preset: Path) -> dict | None:
@@ -203,14 +205,19 @@ def budget(roots: list[Path], *, bundle: Path, textures: list[Path], sample: int
     checker = Checker(command)
     environment = {name: checker.header[name] for name in ("gl_renderer", "width", "height", "projectm_revision")}
     records = load_cache(cache)
-    todo = []
+    todo, seen = [], set()
     for preset in presets:
         try:
-            todo.append((preset, sha256_file(preset)))
+            digest = sha256_file(preset)
         except OSError:
-            todo.append((preset, None))
+            digest = None
+        if digest is None or digest not in seen:  # packs share presets; a copy's cost is the same
+            todo.append((preset, digest))
+            seen.add(digest)
+    copies = len(presets) - len(todo)
     pending = [(preset, digest) for preset, digest in todo if digest is None or key(digest, environment) not in records]
-    log(f"🔵 {len(presets)} presets, {len(presets) - len(pending)} already measured on "
+    log(f"🔵 {len(presets)} presets{f' ({copies} copies of others)' if copies else ''}, "
+        f"{len(todo) - len(pending)} already measured on "
         f"{environment['gl_renderer']} at {WIDTH}x{HEIGHT}; {len(pending)} to go. Ctrl-C pauses; rerun to resume.")
     cache.parent.mkdir(parents=True, exist_ok=True)
     counts = dict.fromkeys(TIERS, 0)
@@ -218,11 +225,17 @@ def budget(roots: list[Path], *, bundle: Path, textures: list[Path], sample: int
     started = time.monotonic()
     progress = Progress("Measuring preset GPU cost", len(pending)) if pending else None
     try:
+        with cache.open("a+b") as tail:  # end a line cut off by a kill, or the next record joins it
+            if tail.seek(0, os.SEEK_END):
+                tail.seek(-1, os.SEEK_END)
+                if tail.read(1) != b"\n":
+                    tail.write(b"\n")
         with cache.open("a", encoding="utf-8") as output:
             for index, (preset, digest) in enumerate(pending):
                 result = checker.measure(preset)
                 if result is None:
-                    status = "hung" if checker.process.poll() is None else "crashed"
+                    # Not poll(): a crashed checker closes its output a moment before it can be reaped.
+                    status = "hung" if checker.timed_out else "crashed"
                     result = {"preset": str(preset), "sha256": digest, "status": status,
                               "error": checker.errors[-1] if checker.errors else ""}
                     checker.stop()

@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import hashlib
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
@@ -330,7 +331,7 @@ def lrclib_get(url: str) -> dict:
         wait = error.headers.get("Retry-After") if error.headers else None
         raise ValueError(f"LRCLIB answered {error.code} {error.reason}"
                          + (f"; retry after {wait} s" if wait else "")) from None
-    except (URLError, TimeoutError, OSError) as error:
+    except (URLError, TimeoutError, OSError, HTTPException) as error:  # HTTPException: cut off mid-answer
         raise ValueError(f"Cannot reach LRCLIB: {getattr(error, 'reason', error)}") from None
     try:
         record = json.loads(body)
@@ -365,7 +366,7 @@ def fetch_lrclib(recording_path: Path, *, artist: str = "", title: str = "", alb
     tags = {key: str(record[field]) for key, field in (("ar", "artistName"), ("ti", "trackName"),
                                                          ("al", "albumName")) if record.get(field)}
     if isinstance(record.get("duration"), (int, float)):
-        tags["length"] = f"{int(record['duration'] // 60)}:{record['duration'] % 60:05.2f}"
+        tags["length"] = _clock(record["duration"])
     source = {"format": "lrc", "provider": "lrclib", "url": url, "id": record.get("id"),
               "path": f"lrclib:{record.get('id')}", "sha256": hashlib.sha256(synced.encode("utf-8")).hexdigest()}
     result = _store(lambda: build_text(synced, "LRCLIB's lyrics", source, source_sha256, sample_count, tags),
@@ -374,9 +375,14 @@ def fetch_lrclib(recording_path: Path, *, artist: str = "", title: str = "", alb
             "title": record.get("trackName"), "album": record.get("albumName")}
 
 
+def _clock(seconds: float) -> str:
+    """M:SS.cc, rounded before it is split so that 59.999 s is 1:00.00 and never 0:60.00."""
+    minutes, hundredths = divmod(round(seconds * 100), 6000)
+    return f"{minutes}:{hundredths / 100:05.2f}"
+
+
 def _time(sample: int) -> str:
-    seconds = sample / SAMPLE_RATE
-    return f"{int(seconds // 60)}:{seconds % 60:05.2f}"
+    return _clock(sample / SAMPLE_RATE)
 
 
 # harmonic lyrics (its options are in cli_spec.py).

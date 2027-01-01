@@ -94,7 +94,9 @@ def bump(level: str) -> None:
     if not re.search(rf"(?m)^\[{re.escape(new)}\]:", content):
         content += f"[{new}]: https://github.com/njhoffman/harmonic/tree/v{new}\n"
     changelog.write_text(content)
-    subprocess.run(["uv", "lock", "--offline", "--cache-dir", ".cache/uv"], cwd=ROOT, check=True)
+    lock = ["uv", "lock", "--cache-dir", ".cache/uv"]
+    if subprocess.run([*lock, "--offline"], cwd=ROOT, stderr=subprocess.DEVNULL).returncode:
+        subprocess.run(lock, cwd=ROOT, check=True)  # the cache was emptied: refill it; locked versions stay
     print(f"Bumped {old} -> {new}. Complete the new CHANGELOG.md entry, stage approved changes, then run just release.")
 
 

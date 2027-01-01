@@ -1,9 +1,15 @@
+import contextlib
+import hashlib
 import importlib.util
+import io
 import json
 from pathlib import Path
 import shutil
+import sys
 import tempfile
+import types
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -83,6 +89,29 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         self.assertFalse(list(self.output.glob(".*.partial")))
 
+    def test_resume_refuses_another_model_settings_or_job(self):
+        name = self.names[0]
+        run_jobs(self.run_dir, self.manifest, self.stems, self.output, [name])
+        job = self.run_dir / "jobs" / name
+
+        def resume(job=job, **changes):
+            options = {"provenance": PROVENANCE, "settings": SETTINGS, **changes}
+            return worker.run([job], self.output, None, runtime={}, log=lambda message: None, **options)
+
+        self.assertEqual(resume(settings={**SETTINGS, "device": "cpu", "two_pass": False})["skipped"], 1)
+        with self.assertRaisesRegex(ValueError, "different model;"):
+            resume(provenance={**PROVENANCE, "name": "v1-Large"})
+        with self.assertRaisesRegex(ValueError, "different settings;"):
+            resume(settings={**SETTINGS, "quality": "high"})
+        changed = Path(tempfile.mkdtemp(dir=self.root)) / name
+        shutil.copytree(job, changed)
+        (changed / "job.json").write_text((changed / "job.json").read_text() + "\n")
+        with self.assertRaisesRegex(ValueError, "different job;"):
+            resume(job=changed)
+        (self.output / name / "report.json").write_text("{}")
+        with self.assertRaisesRegex(ValueError, "unreadable report"):
+            resume()
+
     def test_non_finite_output_is_refused_and_leaves_no_result(self):
         def broken(pcm):
             stems = {name: np.zeros_like(pcm) for name in stem_fission.STEMS}
@@ -109,6 +138,58 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(worker.job_dirs([self.run_dir / "jobs" / self.names[0]])[0].name, self.names[0])
         with self.assertRaises(SystemExit):
             worker.job_dirs([self.root])
+
+
+class FakeResponse(io.BytesIO):
+    def __init__(self, body, length, status):
+        super().__init__(body)
+        self.headers, self.status = {"Content-Length": str(length)}, status
+
+
+class WeightDownloadTests(unittest.TestCase):
+    """Downloads against a stand-in server that can drop the connection."""
+    BODY = bytes(range(256)) * 20
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.directory = Path(temporary.name)
+        self.name = f"encoder-{hashlib.sha256(self.BODY).hexdigest()[:8]}.pt"
+        self.partial = self.directory / f"{self.name}.partial"
+        self.offsets, self.drops = [], []
+
+    def open(self, request, timeout):
+        offset = int(request.get_header("Range").removeprefix("bytes=").removesuffix("-"))
+        self.offsets.append(offset)
+        if offset >= len(self.BODY):
+            raise OSError("HTTP Error 416")
+        rest = self.BODY[offset:]
+        return FakeResponse(rest[:self.drops.pop(0)] if self.drops else rest, len(rest), 206)
+
+    def download(self):
+        models = types.SimpleNamespace(WEIGHTS_URL="http://weights.invalid")
+        modules = {"stem_fission": types.ModuleType("stem_fission"), "stem_fission.models": models}
+        with patch.dict(sys.modules, modules), patch.object(worker, "weight_files", lambda model: [self.name]), \
+                patch("urllib.request.urlopen", self.open), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            return worker.download_weights("v1-Small", self.directory)
+
+    def test_a_dropped_connection_resumes_where_it_stopped(self):
+        self.drops = [1000]
+        self.assertEqual(self.download(), 0)
+        self.assertEqual(self.offsets, [0, 1000])
+        self.assertEqual((self.directory / self.name).read_bytes(), self.BODY)
+
+    def test_a_complete_partial_is_kept_without_asking_again(self):
+        self.partial.write_bytes(self.BODY)
+        self.assertEqual(self.download(), 0)
+        self.assertEqual(self.offsets, [])
+        self.assertTrue((self.directory / self.name).is_file())
+
+    def test_wrong_content_is_removed(self):
+        self.partial.write_bytes(b"wrong")
+        self.assertEqual(self.download(), 1)
+        self.assertEqual(list(self.directory.iterdir()), [])
 
 
 class ScoreTests(unittest.TestCase):

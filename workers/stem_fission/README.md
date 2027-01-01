@@ -15,6 +15,9 @@ just stem-fission-run JOBS OUTPUT [--model=v1-Large] [--dtype=fp32] [--device=cp
 `JOBS` is a job directory or a directory of them. A job whose
 `OUTPUT/<job>/report.json` exists is skipped, so rerunning the same command
 resumes; a job is written to `OUTPUT/.<job>.partial` and renamed when complete.
+A finished result made with another model, other settings (dtype, quality,
+passes, overlap) or a changed job stops the run: use another `OUTPUT`. The
+device may differ. An interrupted weight download resumes where it stopped.
 
 ## On a 4 GB card
 
